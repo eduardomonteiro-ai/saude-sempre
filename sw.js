@@ -3,7 +3,7 @@
    A cada publicação, mude VERSAO; é isso que faz os aparelhos baixarem a versão nova. */
 'use strict';
 
-const VERSAO = '0.10.0';
+const VERSAO = '0.11.0';
 const CACHE = 'saude-sempre-' + VERSAO;
 const ARQUIVOS = [
   './',

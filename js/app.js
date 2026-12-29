@@ -22,6 +22,8 @@ const TRACOS = {
   vacina: '<path d="M17 3l4 4M19 5l-3 3M13.500 5.500l5 5M15 7l-8.500 8.500V17.500h2L17 9M6.500 17.500L3 21M10 12l2 2"/>',
   cirurgia: '<path d="M20.500 3.500L10.500 13.500l3.500 3.500c4.500-3.500 6.500-8 6.500-13.500zM10.500 13.500l-7 7"/>',
   medico: '<path d="M6 3H4.500v5a4.500 4.500 0 0 0 9 0V3H12M9 12.500V15a5.500 5.500 0 0 0 11 0v-2.500"/><circle cx="20" cy="10.500" r="2"/>',
+  cartao: '<path d="M3 6h18v12H3zM3 10h18M6.500 14.500h4"/>',
+  telefone: '<path d="M5 3.500h4l1.500 5-2.300 1.700a12 12 0 0 0 5.600 5.600l1.700-2.300 5 1.500v4a1.500 1.500 0 0 1-1.500 1.500C10.500 20.500 3.500 13.500 3.500 5A1.500 1.500 0 0 1 5 3.500z"/>',
   espera: '<path d="M7 3h10M7 21h10M8 3v3.500c0 2.500 4 4 4 5.500s-4 3-4 5.500V21M16 3v3.500c0 2.500-4 4-4 5.500s4 3 4 5.500V21"/>',
   certo: '<path d="M5 12.500l4.500 4.500L19 7.500"/>',
   agenda: '<path d="M4 6h16v14H4zM4 10.500h16M8 3v4M16 3v4"/>',
@@ -113,13 +115,29 @@ const CAMPOS_PERFIL = [
   { id: 'nascimento', rotulo: 'Data de nascimento', tipo: 'date' },
   { id: 'sangue', rotulo: 'Tipo sanguíneo', tipo: 'select', opcoes: ['', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] },
   { id: 'alergias', rotulo: 'Alergias', dica: 'Ex.: Dipirona, látex' },
-  { id: 'condicoes', rotulo: 'Condições de saúde', tipo: 'lista', adicionar: 'Adicionar condição',
+  { id: 'condicoes', rotulo: 'Condições de saúde', tipo: 'lista', recolhe: true, adicionar: 'Adicionar condição',
     sub: [{ id: 'nome', rotulo: 'Condição', dica: 'Ex.: Hipertensão' },
-      { id: 'atencao', rotulo: 'Merece atenção: destacar no início', tipo: 'checkbox' }] },
+      { id: 'atencao', rotulo: 'Destacar no início', tipo: 'checkbox' }] },
+  { id: 'implantes', rotulo: 'Implantes e dispositivos', tipo: 'lista', recolhe: true, adicionar: 'Adicionar implante',
+    dica: 'Marca-passo, prótese, stent, DIU, aparelho auditivo',
+    sub: [{ id: 'nome', rotulo: 'Implante', dica: 'Ex.: Marca-passo' }, { id: 'detalhe', rotulo: 'Ano ou detalhe', dica: 'Ex.: 2019' }] },
+  { id: 'familia', rotulo: 'Histórico familiar', tipo: 'lista', recolhe: true, adicionar: 'Adicionar familiar',
+    dica: 'Doenças de pais, irmãos, avós e filhos',
+    sub: [{ id: 'parente', rotulo: 'Parentesco', dica: 'Ex.: Mãe' }, { id: 'nome', rotulo: 'Condição', dica: 'Ex.: Diabetes' }] },
   { id: 'convenios', rotulo: 'Convênios e SUS', tipo: 'lista', adicionar: 'Adicionar convênio',
     sub: [{ id: 'nome', rotulo: 'Convênio', dica: 'Ex.: SUS' }, { id: 'numero', rotulo: 'Número do cartão' }] },
   { id: 'contatos', rotulo: 'Contatos de emergência', tipo: 'lista', adicionar: 'Adicionar contato',
-    sub: [{ id: 'nome', rotulo: 'Nome', dica: 'Ex.: Rafael (filho)' }, { id: 'telefone', rotulo: 'Telefone', tipo: 'tel' }] },
+    sub: [{ id: 'nome', rotulo: 'Nome', dica: 'Ex.: Rafael' }, { id: 'parentesco', rotulo: 'Parentesco', dica: 'Ex.: Filho' }, { id: 'telefone', rotulo: 'Telefone', tipo: 'tel' }] },
+];
+
+// As partes do perfil, cada uma com seus campos de CAMPOS_PERFIL
+const PARTES_PERFIL = [
+  { id: 'basico', rotulo: 'Dados básicos', icone: 'pessoa', campos: ['nome', 'nascimento', 'sangue'] },
+  { id: 'saude', rotulo: 'Minha saúde', icone: 'consulta', campos: ['alergias', 'condicoes', 'implantes', 'familia'],
+    dica: 'O que um médico precisa saber antes de atender você.' },
+  { id: 'convenios', rotulo: 'Convênios', icone: 'cartao', campos: ['convenios'] },
+  { id: 'emergencia', rotulo: 'Emergência', icone: 'telefone', campos: ['contatos'],
+    dica: 'Quem deve ser avisado se algo acontecer com você.' },
 ];
 
 // Vale para qualquer profissional que acompanha a pessoa: dentista, nutricionista etc.
@@ -255,7 +273,17 @@ function itemLista(c, valor = {}) {
   </div>`;
 }
 
+const nomeFamiliar = f => [f.parente, f.nome].filter(Boolean).join(': ');
+const nomeImplante = i => [i.nome, i.detalhe && `(${i.detalhe})`].filter(Boolean).join(' ');
+const previaLista = (c, itens) => itens.map({ familia: nomeFamiliar, implantes: nomeImplante }[c.id] ?? (i => i.nome)).join(', ') || c.dica || 'Nada informado';
+
 function campo(c, valor) {
+  if (c.recolhe) { // lista que abre e fecha; fechada, mostra o que já foi preenchido
+    return `<details class="recolhida" data-lista="${c.id}"><summary><span><strong>${c.rotulo}</strong>
+        <span class="previa">${esc(previaLista(c, valor))}</span></span>${icone('seta')}</summary>
+      <div class="itens">${valor.map(v => itemLista(c, v)).join('')}</div>
+      <button type="button" class="botao largo" data-acao="adicionar-item">${icone('mais')}${c.adicionar}</button></details>`;
+  }
   if (c.tipo === 'lista') {
     return `<fieldset data-lista="${c.id}"><legend>${c.rotulo}</legend>
       <div class="itens">${(valor.length ? valor : [{}]).map(v => itemLista(c, v)).join('')}</div>
@@ -769,10 +797,23 @@ telas['novo-medico'] = consultaId => {
 };
 telas['editar-medico'] = id => medicoPorId(id) ? formularioMedico(medicoPorId(id), '#/medico/' + id) : telas.medico(id);
 
+// Todas as partes ficam no mesmo formulário: trocar de parte não perde nada e Salvar vale para todas
+function mostrarParte(id) {
+  $$('.parte').forEach(p => { p.hidden = p.id !== 'parte-' + id; });
+  $$('.partes button').forEach(b => {
+    if (b.dataset.parte === id) b.setAttribute('aria-current', 'true');
+    else b.removeAttribute('aria-current');
+  });
+}
+
 telas.perfil = () => `
   ${cabecalhoVoltar('Perfil', '#/inicio')}
   <form class="formulario" data-form="perfil">
-    ${CAMPOS_PERFIL.map(c => campo(c, perfil[c.id])).join('')}
+    <nav class="partes" aria-label="Partes do perfil">${PARTES_PERFIL.map((p, i) =>
+      `<button type="button" data-acao="parte-perfil" data-parte="${p.id}" ${i ? '' : 'aria-current="true"'}>${icone(p.icone)}${p.rotulo}</button>`).join('')}</nav>
+    ${PARTES_PERFIL.map((p, i) => `<section class="parte" id="parte-${p.id}" aria-label="${p.rotulo}" ${i ? 'hidden' : ''}>
+      ${p.dica ? `<p class="miudo">${p.dica}</p>` : ''}
+      ${p.campos.map(id => campo(CAMPOS_PERFIL.find(c => c.id === id), perfil[id])).join('')}</section>`).join('')}
     <div class="acoes fixas"><button class="botao principal">Salvar perfil</button></div>
   </form>`;
 
@@ -796,7 +837,9 @@ const dadosClinicos = () => [
   ['Tipo sanguíneo', perfil.sangue || 'Não informado'],
   ['Alergias', perfil.alergias || 'Não informado'],
   ['Condições de saúde', perfil.condicoes.map(c => c.nome).join(', ') || 'Não informado'],
-  ['Contatos de emergência', perfil.contatos.map(c => [c.nome, c.telefone].filter(Boolean).join(', ')).join('\n')],
+  ['Implantes e dispositivos', perfil.implantes.map(nomeImplante).join(', ')],
+  ['Histórico familiar', perfil.familia.map(nomeFamiliar).join('\n')],
+  ['Contatos de emergência', perfil.contatos.map(c => [c.nome + (c.parentesco ? ` (${c.parentesco.toLowerCase()})` : ''), c.telefone].filter(Boolean).join(', ')).join('\n')],
 ].filter(([, v]) => v);
 
 function folhaResumo() {
@@ -924,7 +967,7 @@ telas.ajustes = () => {
       <p>Remove o perfil, os registros e os anexos deste aparelho.</p>
       <button class="botao texto-perigo largo" data-acao="apagar-tudo">Apagar todos os dados</button>
     </section>
-    <p class="miudo">Protótipo 0.10. O app organiza informações e não substitui orientação médica.</p>`;
+    <p class="miudo">Protótipo 0.11. O app organiza informações e não substitui orientação médica.</p>`;
 };
 
 /* ---------- Navegação ---------- */
@@ -1158,6 +1201,10 @@ const acoes = {
       <div class="acoes"><button type="button" class="botao" data-acao="fechar">Cancelar</button>
         <button class="botao principal">Salvar</button></div></form>`);
   },
+  'parte-perfil'(el) {
+    mostrarParte(el.dataset.parte);
+    scrollTo(0, 0);
+  },
   fechar() { $('#dialogo').close(); },
   ver(el) {
     abrirDialogo(`<img src="${el.dataset.url}" alt="${esc(el.dataset.nome)}">
@@ -1309,6 +1356,19 @@ document.addEventListener('submit', async e => {
   catch (erro) { tratarErro(erro); }
   finally { botao.disabled = false; }
 });
+
+// Ao fechar uma lista do perfil, atualiza o resumo dela ("toggle" não borbulha)
+document.addEventListener('toggle', e => {
+  if (!e.target.matches('details[data-lista]') || e.target.open) return;
+  const c = CAMPOS_PERFIL.find(x => x.id === e.target.dataset.lista);
+  $('.previa', e.target).textContent = previaLista(c, lerCampo(e.target.closest('form'), c));
+}, true);
+
+// Um campo obrigatório vazio pode estar em uma parte escondida do perfil
+document.addEventListener('invalid', e => {
+  const parte = e.target.closest('.parte[hidden]');
+  if (parte) mostrarParte(parte.id.replace('parte-', ''));
+}, true);
 
 document.addEventListener('input', e => {
   if (e.target.closest('[data-form="registro"], [data-form="perfil"], [data-form="medico"]')) formAlterado = true;

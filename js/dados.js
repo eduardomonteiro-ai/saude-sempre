@@ -10,7 +10,9 @@ const Dados = (() => {
   const CAMPOS_PERFIL = ['nome', 'nascimento', 'sangue', 'alergias'];
   const LISTAS_PERFIL = {
     convenios: ['nome', 'numero'],
-    contatos: ['nome', 'telefone'],
+    contatos: ['nome', 'parentesco', 'telefone'],
+    implantes: ['nome', 'detalhe'],
+    familia: ['nome', 'parente'],
   };
 
   const CAMPOS_MEDICO = ['id', 'nome', 'especialidade', 'registro', 'local', 'telefone', 'notas'];
@@ -92,7 +94,7 @@ const Dados = (() => {
       }
       saida.push({ ...r, anexos });
     }
-    const json = JSON.stringify({ app: 'saude-sempre', versao: 5, perfil, registros: saida });
+    const json = JSON.stringify({ app: 'saude-sempre', versao: 6, perfil, registros: saida });
     return new Blob([json], { type: 'application/json' });
   }
 
@@ -114,7 +116,7 @@ const Dados = (() => {
     };
     const perfil = escolher(p, CAMPOS_PERFIL);
     for (const [lista, campos] of Object.entries(LISTAS_PERFIL)) {
-      const itens = Array.isArray(p?.[lista]) ? p[lista] : antigo[lista];
+      const itens = Array.isArray(p?.[lista]) ? p[lista] : antigo[lista] ?? [];
       perfil[lista] = itens.map(i => escolher(i, campos)).filter(i => Object.values(i).some(Boolean));
     }
     const condicoes = typeof p?.condicoes === 'string'

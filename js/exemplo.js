@@ -11,10 +11,12 @@ const Exemplo = (() => {
       { nome: 'Colesterol alto', atencao: false },
       { nome: 'Rinite alérgica', atencao: false },
     ],
+    implantes: [{ nome: 'Implante dentário', detalhe: '2021' }],
+    familia: [{ parente: 'Mãe', nome: 'Diabetes tipo 2' }, { parente: 'Pai', nome: 'Infarto aos 60 anos' }],
     convenios: [{ nome: 'SUS', numero: '' }, { nome: 'Plano Modelo', numero: '0000 1234' }],
     contatos: [
-      { nome: 'Rafael (filho)', telefone: '(11) 90000-0000' },
-      { nome: 'Sônia (irmã)', telefone: '(11) 90000-0001' },
+      { nome: 'Rafael', parentesco: 'Filho', telefone: '(11) 90000-0000' },
+      { nome: 'Sônia', parentesco: 'Irmã', telefone: '(11) 90000-0001' },
     ],
   };
 

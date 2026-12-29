@@ -4,7 +4,7 @@ App para o paciente guardar o próprio histórico de saúde (consultas, exames, 
 
 **Acesse:** https://eduardomonteiro-ai.github.io/saude-sempre/
 
-**Versão:** protótipo 0.10 · **Perfil atendido:** paciente / usuário comum · **Plataforma:** webapp para computador e celular, instalável e com uso sem internet
+**Versão:** protótipo 0.11 · **Perfil atendido:** paciente / usuário comum · **Plataforma:** webapp para computador e celular, instalável e com uso sem internet
 
 ## Sumário
 
@@ -84,6 +84,7 @@ O app **organiza informações fornecidas pelo paciente**. Ele não interpreta r
 | F17 | Agenda mensal com as ocorrências de cada dia e inclusão pela data | Pronta |
 | F18 | Destaque, no cabeçalho, das condições de saúde que merecem atenção | Pronta |
 | F19 | Levar compromissos para o calendário do aparelho, que envia o aviso | Pronta |
+| F21 | Implantes e dispositivos, histórico familiar e parentesco dos contatos, também no resumo para o médico | Pronta |
 | F20 | Meus Médicos: cadastro de profissionais que preenche e fica vinculado às consultas | Pronta |
 
 ## Telas e navegação
@@ -104,7 +105,7 @@ A barra inferior dá acesso a Início, Registros, "+", Médico e Ajustes. Ela so
 | Novo | `#/novo/<tipo>` | Formulário; `#/novo/exame/<id da consulta>` já vem vinculado, `#/novo/consulta/<id do médico>` já vem com o médico e `#/novo/<tipo>/<AAAA-MM-DD>` já vem com a data |
 | Editar | `#/editar/<id>` | Mesmo formulário, preenchido |
 | Médico | `#/resumo` | Filtros, prévia do resumo e ações de envio |
-| Perfil | `#/perfil` | Informações pessoais |
+| Perfil | `#/perfil` | Quatro partes: Dados básicos, Minha saúde, Convênios e Emergência. Salvar vale para todas |
 | Ajustes | `#/ajustes` | Aparência, cópia de segurança e exclusão dos dados |
 
 ## Regras de negócio
@@ -200,12 +201,14 @@ Banco local IndexedDB `saude-sempre`, com as coleções `registros` e `perfil`. 
 | `nome` (obrigatório), `nascimento`, `sangue`, `alergias` | texto |
 | `condicoes` | lista de `{ nome, atencao }`; `atencao` indica destaque no cabeçalho |
 | `convenios` | lista de `{ nome, numero }` |
-| `contatos` | lista de `{ nome, telefone }` |
+| `implantes` | lista de `{ nome, detalhe }` |
+| `familia` | lista de `{ parente, nome }`; `nome` é a condição do familiar |
+| `contatos` | lista de `{ nome, parentesco, telefone }` |
 | `medicos` | lista de `{ id, nome, especialidade, local, telefone, registro, notas }`; `registro` é o CRM ou equivalente |
 
 ### Cópia de segurança
 
-Arquivo JSON com `app`, `versao` (hoje 5), `perfil` e `registros`, incluindo os anexos. Cópias das versões anteriores continuam aceitas. Na restauração, registros e médicos recebem novos identificadores e os vínculos são refeitos.
+Arquivo JSON com `app`, `versao` (hoje 6), `perfil` e `registros`, incluindo os anexos. Cópias das versões anteriores continuam aceitas. Na restauração, registros e médicos recebem novos identificadores e os vínculos são refeitos.
 
 ## Requisitos não funcionais
 
@@ -254,7 +257,7 @@ Use os dados de exemplo.
 6. Comece a editar um registro e tente voltar. O app deve pedir confirmação.
 7. Em Médico, gere o PDF e confira se remédios em uso e exames pendentes estão identificados.
 8. Abra a Agenda, avance um mês, escolha um dia futuro e adicione um exame. Ele deve aparecer nesse dia como "Exame marcado".
-9. No perfil, marque e desmarque "Merece atenção" em uma condição e confira o cabeçalho do início.
+9. No perfil, marque e desmarque "Destacar no início" em uma condição, em Minha saúde, e confira o cabeçalho do início.
 10. Em "+", envie um PDF, salve e abra o documento.
 11. Abra uma consulta futura, toque em "Adicionar ao calendário" e confira data, horário e aviso no calendário.
 12. Cadastre mais de cinco remédios em uso e role a faixa do início para os lados.
@@ -296,6 +299,7 @@ Antes da etapa 4: definir servidor e provedor de IA, pedir consentimento especí
 
 | Versão | Mudanças |
 |---|---|
+| 0.11 | Perfil dividido em quatro partes, com menos rolagem; implantes, histórico familiar e parentesco dos contatos |
 | 0.10 | Meus Médicos, com preenchimento automático da consulta; salvar pelo "+" volta a abrir o registro criado; início redistribuído no computador |
 | 0.9 | Compromissos no calendário do aparelho, envio de PDF pelo "+" e faixa de remédios com rolagem |
 | 0.8 | Webapp instalável, uso sem internet e layout para computador |

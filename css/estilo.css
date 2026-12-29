@@ -193,8 +193,8 @@ label:has(> input[type="file"]) { position: relative; }
 label:has(> input:focus-visible) { outline: 3px solid var(--destaque); outline-offset: 2px; }
 
 /* Formulários */
-.formulario { display: grid; gap: 1rem; }
-.formulario > fieldset { background: var(--papel); border-radius: var(--raio); padding: 1rem; }
+.formulario { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.formulario > fieldset, .parte > fieldset { background: var(--papel); border-radius: var(--raio); padding: 1rem; }
 .formulario legend { float: left; width: 100%; font-weight: 600; }
 .formulario legend + * { clear: both; }
 .campo { display: grid; gap: .3rem; min-width: 0; }
@@ -204,9 +204,27 @@ label:has(> input:focus-visible) { outline: 3px solid var(--destaque); outline-o
   width: 100%; min-width: 0; min-height: 3rem; padding: .6rem .8rem; background: var(--papel); border: 1px solid light-dark(#8089a8, #6a7391); border-radius: 12px;
 }
 ::placeholder { color: var(--suave); opacity: 1; }
-.item-lista { display: grid; gap: .6rem; padding: .75rem 0 .25rem; }
+.parte { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.partes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.partes button { display: flex; align-items: center; justify-content: center; gap: .5rem; min-height: 3rem; padding: .4rem .5rem; border: 1px solid var(--linha); border-radius: 12px; background: var(--papel); font-size: min(1rem, 4.500vw); font-weight: 600; line-height: 1.200; }
+.partes button .icone { width: 1.300rem; height: 1.300rem; }
+.partes button[aria-current] { border-color: var(--destaque); box-shadow: inset 0 -4px 0 var(--destaque); color: var(--destaque); }
+@media (min-width: 40rem) { .partes { grid-template-columns: repeat(4, 1fr); } }
+.recolhida { padding: 0 1rem; border-radius: var(--raio); background: var(--papel); }
+.recolhida[open] { padding-bottom: 1rem; }
+.recolhida summary { display: flex; align-items: center; gap: .75rem; min-height: 4rem; padding: .7rem 0; list-style: none; cursor: pointer; }
+.recolhida summary::-webkit-details-marker { display: none; }
+.recolhida summary > span { flex: 1; min-width: 0; display: grid; overflow-wrap: anywhere; }
+.recolhida summary .icone { width: 1.250rem; height: 1.250rem; color: var(--suave); rotate: 90deg; }
+.recolhida[open] summary .icone { rotate: -90deg; }
+.previa { color: var(--suave); font-size: .9rem; }
+.recolhida[open] .previa { display: none; }
+/* Dois campos por linha quando cabem; Remover divide a linha com a caixa de marcar */
+.item-lista { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.500rem), 1fr)); align-items: center; gap: .6rem; padding: .75rem 0; }
 .item-lista + .item-lista { border-top: 1px solid var(--linha); }
-.item-lista .remover { justify-self: start; }
+.item-lista:has(.marcar) { grid-template-columns: 1fr auto; }
+.item-lista:has(.marcar) .campo { grid-column: 1 / -1; }
+.item-lista .remover { justify-self: start; align-self: end; min-height: 3rem; }
 .itens { margin-bottom: .5rem; }
 .marcar { display: flex; align-items: center; gap: .7rem; min-height: 3rem; font-weight: 600; }
 .marcar input { width: 1.400rem; height: 1.400rem; accent-color: var(--azul); }

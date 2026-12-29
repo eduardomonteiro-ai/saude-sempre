@@ -21,6 +21,7 @@ const TRACOS = {
   medicamento: '<rect x="2.500" y="8" width="19" height="8" rx="4" transform="rotate(-45 12 12)"/><path d="M9.200 9.200l5.600 5.600"/>',
   vacina: '<path d="M17 3l4 4M19 5l-3 3M13.500 5.500l5 5M15 7l-8.500 8.500V17.500h2L17 9M6.500 17.500L3 21M10 12l2 2"/>',
   cirurgia: '<path d="M20.500 3.500L10.500 13.500l3.500 3.500c4.500-3.500 6.500-8 6.500-13.500zM10.500 13.500l-7 7"/>',
+  medico: '<path d="M6 3H4.500v5a4.500 4.500 0 0 0 9 0V3H12M9 12.500V15a5.500 5.500 0 0 0 11 0v-2.500"/><circle cx="20" cy="10.500" r="2"/>',
   espera: '<path d="M7 3h10M7 21h10M8 3v3.500c0 2.500 4 4 4 5.500s-4 3-4 5.500V21M16 3v3.500c0 2.500-4 4-4 5.500s4 3 4 5.500V21"/>',
   certo: '<path d="M5 12.500l4.500 4.500L19 7.500"/>',
   agenda: '<path d="M4 6h16v14H4zM4 10.500h16M8 3v4M16 3v4"/>',
@@ -49,6 +50,7 @@ const TIPOS = {
   consulta: {
     um: 'Consulta', varios: 'Consultas', novo: 'Nova consulta', vazio: 'Nenhuma consulta registrada',
     campos: [
+      { id: 'medicoId', rotulo: 'Escolher de Meus Médicos', tipo: 'medico' },
       { id: 'titulo', rotulo: 'Especialidade ou motivo', dica: 'Ex.: Cardiologia', exigido: true },
       { id: 'data', rotulo: 'Data', tipo: 'date', exigido: true },
       { id: 'hora', rotulo: 'Horário', tipo: 'time' },
@@ -120,6 +122,16 @@ const CAMPOS_PERFIL = [
     sub: [{ id: 'nome', rotulo: 'Nome', dica: 'Ex.: Rafael (filho)' }, { id: 'telefone', rotulo: 'Telefone', tipo: 'tel' }] },
 ];
 
+// Vale para qualquer profissional que acompanha a pessoa: dentista, nutricionista etc.
+const CAMPOS_MEDICO = [
+  { id: 'nome', rotulo: 'Nome', dica: 'Ex.: Dra. Lúcia Prado', exigido: true },
+  { id: 'especialidade', rotulo: 'Especialidade', dica: 'Ex.: Cardiologia' },
+  { id: 'local', rotulo: 'Local de atendimento', dica: 'Ex.: Clínica Central, sala 12' },
+  { id: 'telefone', rotulo: 'Telefone', tipo: 'tel' },
+  { id: 'registro', rotulo: 'CRM ou outro registro' },
+  { id: 'notas', rotulo: 'Observações', tipo: 'area', dica: 'Ex.: atende às terças, aceita meu convênio' },
+];
+
 /* ---------- Estado ---------- */
 
 let perfil = null;
@@ -144,6 +156,10 @@ const ehFuturo = r => r.data > Dados.dataISO() ||
   (r.data === Dados.dataISO() && r.hora > new Date().toTimeString().slice(0, 5));
 const consultaDe = r => r.consultaId ? registros.find(c => c.id === r.consultaId && c.tipo === 'consulta') : undefined;
 const examesDe = consulta => registros.filter(r => r.tipo === 'exame' && r.consultaId === consulta.id);
+const medicoPorId = id => id ? perfil.medicos.find(m => m.id === id) : undefined;
+const mesmoNome = (a, b) => semAcento((a ?? '').trim()) === semAcento((b ?? '').trim());
+const medicoPorNome = nome => nome?.trim() ? perfil.medicos.find(m => mesmoNome(m.nome, nome)) : undefined;
+const consultasDo = m => registros.filter(r => r.tipo === 'consulta' && r.medicoId === m.id);
 const rotuloConsulta = c => [c.titulo, formatar(c.data), c.profissional].filter(Boolean).join(', ');
 const destinoVoltar = () => trilha.at(-2) ?? origem;
 const ehPendente = r => r.tipo === 'exame' && ['pedido', 'realizado'].includes(r.situacao);
@@ -262,6 +278,12 @@ function campo(c, valor) {
   } else if (c.tipo === 'consulta') {
     controle = `<select ${attrs}><option value="">Sem vínculo</option>${registros.filter(r => r.tipo === 'consulta').map(r =>
       `<option value="${esc(r.id)}" ${r.id === valor ? 'selected' : ''}>${esc(rotuloConsulta(r))}</option>`).join('')}</select>`;
+  } else if (c.tipo === 'medico') {
+    if (!perfil.medicos.length) {
+      return `<input type="hidden" name="${c.id}" value=""><p class="miudo">Cadastre quem atende você em Registros, Meus Médicos, para preencher as próximas consultas com um toque.</p>`;
+    }
+    controle = `<select ${attrs} data-anterior="${esc(valor)}"><option value="">Nenhum (preencher à mão)</option>${perfil.medicos.map(m =>
+      `<option value="${esc(m.id)}" ${m.id === valor ? 'selected' : ''}>${esc([m.nome, m.especialidade].filter(Boolean).join(', '))}</option>`).join('')}</select>`;
   } else {
     controle = `<input type="${c.tipo || 'text'}" ${attrs} value="${esc(valor)}" ${c.tipo === 'date' ? `min="1900-01-01" max="${c.max || '2100-12-31'}"` : ''}>`;
   }
@@ -315,6 +337,7 @@ function abrirInclusao(el) {
     <div class="grade-tipos">
       ${Object.entries(TIPOS).map(([t, d]) =>
         `<a class="escolha t-${t}" href="#/novo/${t}${dia ? '/' + dia : ''}"><span class="selo">${icone(t)}</span>${d.um}</a>`).join('')}
+      ${dia ? '' : `<a class="escolha t-medico" href="#/novo-medico"><span class="selo">${icone('medico')}</span>Médico</a>`}
     </div>
     <form method="dialog"><button class="botao largo">Fechar</button></form>`, 'gaveta');
 }
@@ -390,7 +413,7 @@ telas.inicio = () => {
           <span class="dia"><b>${Number(proxima.data.slice(8))}</b>${formatar(proxima.data, { month: 'short' })}</span>
           <span><small>${proxima.r.tipo === 'exame' ? 'Próximo' : 'Próxima'} ${TIPOS[proxima.r.tipo].um.toLowerCase()}</small><strong>${esc(proxima.r.titulo)}</strong>
             <span>${esc([proxima.hora, proxima.r.profissional || proxima.r.local].filter(Boolean).join(', '))}</span></span>
-        </a>` : ''}
+        </a>` : pendencias ? '' : '<p class="sem-compromisso">Nenhum compromisso marcado.</p>'}
       ${pendencias}
     </div>
     </section>
@@ -402,6 +425,8 @@ telas.inicio = () => {
         return `<a class="atalho t-${t}" href="#/registros/${t}">${icone(t)}<b>${n}<span class="so-leitor"> ${n === 1 ? 'registro' : 'registros'} em </span></b>
           <strong>${d.varios}</strong></a>`;
       }).join('')}
+      <a class="atalho t-medico" href="#/registros/medico">${icone('medico')}<strong>Meus Médicos</strong>
+        <b>${perfil.medicos.length}<span class="so-leitor"> ${perfil.medicos.length === 1 ? 'cadastrado' : 'cadastrados'}</span></b></a>
     </div>
     </section>
     <section class="s-ultimos">
@@ -467,8 +492,46 @@ telas.agenda = escolhido => {
 
 const naSituacao = (r, situacao) => !situacao || (situacao === 'sem' ? !r.situacao : r.situacao === situacao);
 
+function cartaoMedico(m) {
+  const n = consultasDo(m).length;
+  return `
+    <a class="cartao t-medico" href="#/medico/${esc(m.id)}">
+      <span class="selo">${icone('medico')}</span>
+      <span class="cartao-texto">
+        <strong>${esc(m.nome)}</strong>
+        ${[m.especialidade, m.local].filter(Boolean).map(t => `<span>${esc(t)}</span>`).join('')}
+        <span class="cartao-data">${n ? `${n} ${n === 1 ? 'consulta' : 'consultas'}` : 'Nenhuma consulta vinculada'}</span>
+      </span>
+    </a>`;
+}
+
+// Quem já aparece nas consultas, mas ainda não foi cadastrado; vale a consulta mais recente de cada um
+function medicosSugeridos() {
+  const nomes = new Map();
+  for (const r of registros) {
+    if (r.tipo !== 'consulta' || !r.profissional?.trim() || medicoPorId(r.medicoId) || medicoPorNome(r.profissional)) continue;
+    const chave = semAcento(r.profissional.trim());
+    if (!nomes.has(chave)) nomes.set(chave, r);
+  }
+  return [...nomes.values()];
+}
+
+function listaMedicos(alvo) {
+  const lista = perfil.medicos.filter(m =>
+    semAcento([m.nome, m.especialidade, m.local, m.registro, m.telefone, m.notas].join(' ')).includes(alvo));
+  const sugeridos = alvo ? [] : medicosSugeridos();
+  return `
+    ${lista.length ? `<div class="pilha pilha-medicos">${lista.map(cartaoMedico).join('')}</div>`
+      : `<div class="vazio"><p>${alvo ? 'Nada encontrado para essa busca.' : 'Cadastre os médicos e outros profissionais que acompanham você.'}</p></div>`}
+    ${sugeridos.length ? `<h2 class="ano">Aparecem nas suas consultas</h2><p class="miudo dica-sugeridos">Toque para incluir em Meus Médicos.</p>
+      <div class="pilha">${sugeridos.map(r => `
+        <a class="cartao sugerido t-medico" href="#/novo-medico/${esc(r.id)}"><span class="selo">${icone('mais')}</span>
+          <span class="cartao-texto"><strong>${esc(r.profissional)}</strong><span>${esc(r.titulo)}</span></span></a>`).join('')}</div>` : ''}`;
+}
+
 function listaRegistros(tipo, situacao) {
   const alvo = semAcento(busca.trim());
+  if (tipo === 'medico') return listaMedicos(alvo);
   const lista = registros.filter(r => (!tipo || r.tipo === tipo) && naSituacao(r, situacao) &&
     semAcento([r.titulo, r.profissional, r.local, r.dose, r.motivo, r.notas].join(' ')).includes(alvo));
   if (!lista.length) {
@@ -494,7 +557,7 @@ function filtroExames(situacao) {
 }
 
 telas.registros = (tipo, situacao) => {
-  if (!TIPOS[tipo]) tipo = '';
+  if (!TIPOS[tipo] && tipo !== 'medico') tipo = '';
   if (tipo !== 'exame' || !(SITUACOES[situacao] || situacao === 'sem')) situacao = '';
   const aba = (t, rotulo, ic) => `
     <a href="#/registros${t ? '/' + t : ''}" class="${t ? 't-' + t : ''}" ${t === tipo ? 'aria-current="page"' : ''}>${icone(ic)}${rotulo}</a>`;
@@ -504,11 +567,13 @@ telas.registros = (tipo, situacao) => {
       <nav class="abas" aria-label="Categorias">
         ${aba('', 'Tudo', 'lista')}
         ${Object.entries(TIPOS).map(([t, d]) => aba(t, d.varios, t)).join('')}
+        ${aba('medico', 'Meus Médicos', 'medico')}
       </nav>
       <section class="folhas">
         <label class="busca">${icone('busca')}<span class="so-leitor">Buscar registros</span>
           <input type="search" placeholder="Buscar" value="${esc(busca)}" data-busca="${tipo}" data-situacao="${situacao}"></label>
-        ${tipo ? `<a class="botao largo" href="#/novo/${tipo}">${icone('mais')}${TIPOS[tipo].novo}</a>`
+        ${tipo === 'medico' ? `<a class="botao largo" href="#/novo-medico">${icone('mais')}Novo médico</a>`
+          : tipo ? `<a class="botao largo" href="#/novo/${tipo}">${icone('mais')}${TIPOS[tipo].novo}</a>`
           : `<button class="botao largo" data-acao="incluir">${icone('mais')}Adicionar</button>`}
         ${tipo === 'exame' ? filtroExames(situacao) : ''}
         <div id="lista">${listaRegistros(tipo, situacao)}</div>
@@ -541,10 +606,13 @@ function etapasExame(r) {
 telas.registro = id => {
   const r = registros.find(x => x.id === id);
   if (!r) return `${cabecalhoVoltar('Registro', origem)}<div class="vazio"><p>Este registro não existe mais.</p></div>`;
-  const linhas = TIPOS[r.tipo].campos.map(c => comRotuloDaData(c, r)).filter(c => !['titulo', 'situacao'].includes(c.id) && (c.tipo === 'consulta' ? consultaDe(r) : r[c.id] || c.sempre)).map(c => {
+  const linhas = TIPOS[r.tipo].campos.map(c => comRotuloDaData(c, r)).filter(c => !['titulo', 'situacao'].includes(c.id) && c.tipo !== 'medico' && (c.tipo === 'consulta' ? consultaDe(r) : r[c.id] || c.sempre)).map(c => {
     if (c.tipo === 'consulta') {
       const consulta = consultaDe(r);
       return `<div><dt>${c.rotulo}</dt><dd><a class="vinculo" href="#/registro/${esc(consulta.id)}">${esc(rotuloConsulta(consulta))}${icone('seta')}</a></dd></div>`;
+    }
+    if (c.id === 'profissional' && medicoPorId(r.medicoId)) {
+      return `<div><dt>${c.rotulo}</dt><dd><a class="vinculo" href="#/medico/${esc(r.medicoId)}">${esc(r.profissional)}${icone('seta')}</a></dd></div>`;
     }
     let valor = r[c.id] || 'Não informado';
     if (c.tipo === 'date') valor = formatar(valor, { dateStyle: 'long' });
@@ -557,6 +625,8 @@ telas.registro = id => {
       <div class="detalhe-titulo"><span class="selo">${icone(r.tipo)}</span><h2>${esc(r.titulo)}</h2></div>
       ${r.tipo === 'exame' ? etapasExame(r) : ''}
       <dl>${linhas}${r.dataPedido ? `<div><dt>Data do pedido</dt><dd>${formatar(r.dataPedido, { dateStyle: 'long' })}</dd></div>` : ''}</dl>
+      ${r.tipo === 'consulta' && r.profissional?.trim() && !medicoPorId(r.medicoId) && !medicoPorNome(r.profissional)
+        ? `<a class="botao largo ao-calendario" href="#/novo-medico/${esc(r.id)}">${icone('medico')}Salvar em Meus Médicos</a>` : ''}
       ${eventoDe(r) ? `<button class="botao largo ao-calendario" data-acao="calendario" data-id="${esc(r.id)}">${icone('agenda')}Adicionar ao calendário</button>` : ''}
       <h3>Anexos</h3>
       ${r.anexos.length ? `<div class="anexos">${r.anexos.map(a => miniatura(a)).join('')}</div>`
@@ -607,7 +677,7 @@ function formulario(tipo, r, volta = '') {
     </form>`;
 }
 
-// `origemNova` é o id da consulta que pediu o exame ou o dia escolhido na agenda
+// `origemNova` é o id da consulta que pediu o exame, o do médico da consulta ou o dia escolhido na agenda
 telas.novo = (tipo, origemNova = '') => {
   if (!TIPOS[tipo]) tipo = 'exame';
   const comFoto = Boolean(fotoPendente);
@@ -623,11 +693,13 @@ telas.novo = (tipo, origemNova = '') => {
       data: marcar ? hoje : dia, agendadoPara: marcar ? dia : '', situacao: marcar ? 'pedido' : '', emUso: !futuro,
     }, '#/agenda/' + dia);
   }
+  const medico = tipo === 'consulta' && medicoPorId(origemNova);
+  if (medico) return formulario(tipo, { data: hoje, medicoId: medico.id, ...dadosDoMedico(medico) }, '#/medico/' + medico.id);
   const consulta = tipo === 'exame' && consultaDe({ consultaId: origemNova });
   return formulario(tipo, {
     data: consulta && !ehFuturo(consulta) ? consulta.data : hoje, emUso: true,
     situacao: comFoto ? 'resultado' : consulta ? 'pedido' : '', consultaId: consulta?.id, profissional: consulta?.profissional,
-  }, consulta && '#/registro/' + consulta.id);
+  }, consulta ? '#/registro/' + consulta.id : '');
 };
 
 telas.editar = (id, situacao) => {
@@ -636,6 +708,66 @@ telas.editar = (id, situacao) => {
   anexosForm = [...r.anexos];
   return formulario(r.tipo, r.tipo === 'exame' && SITUACOES[situacao] ? { ...r, situacao } : r);
 };
+
+/* ---------- Meus Médicos ---------- */
+
+// O que o cadastro preenche na consulta
+const dadosDoMedico = m => ({ titulo: m?.especialidade ?? '', profissional: m?.nome ?? '', local: m?.local ?? '' });
+
+// Troca o que veio do médico anterior e preserva o que a pessoa escreveu
+function preencherComMedico(form, medico, anterior) {
+  const antes = dadosDoMedico(anterior);
+  for (const [id, valor] of Object.entries(dadosDoMedico(medico))) {
+    const el = form.elements[id];
+    const atual = el.value.trim();
+    if (id === 'profissional' || !atual || atual === antes[id]) el.value = valor;
+  }
+}
+
+telas.medico = id => {
+  const m = medicoPorId(id);
+  if (!m) return `${cabecalhoVoltar('Médico', '#/registros/medico')}<div class="vazio"><p>Este cadastro não existe mais.</p></div>`;
+  const discar = m.telefone.replace(/[^\d+]/g, '');
+  const linhas = CAMPOS_MEDICO.filter(c => !['nome', 'especialidade'].includes(c.id) && m[c.id])
+    .map(c => `<div><dt>${c.rotulo}</dt><dd>${esc(m[c.id])}</dd></div>`).join('');
+  return `
+    ${cabecalhoVoltar('Médico', destinoVoltar())}
+    <article class="detalhe t-medico">
+      <div class="detalhe-titulo"><span class="selo">${icone('medico')}</span>
+        <div><h2>${esc(m.nome)}</h2>${m.especialidade ? `<p>${esc(m.especialidade)}</p>` : ''}</div></div>
+      ${linhas ? `<dl>${linhas}</dl>` : ''}
+      ${discar ? `<a class="botao largo ligar" href="tel:${esc(discar)}">Ligar</a>` : ''}
+    </article>
+    <section class="pedidos">
+      <h2>Consultas</h2>
+      <div class="pilha">${consultasDo(m).map(cartao).join('') || '<p class="miudo">Nenhuma consulta vinculada a este médico.</p>'}</div>
+      <a class="botao largo" href="#/novo/consulta/${esc(m.id)}">${icone('mais')}Nova consulta com este médico</a>
+    </section>
+    <div class="acoes">
+      <button class="botao texto-perigo" data-acao="excluir-medico" data-id="${esc(m.id)}">Excluir</button>
+      <a class="botao principal" href="#/editar-medico/${esc(m.id)}">Editar</a>
+    </div>`;
+};
+
+function formularioMedico(m, volta) {
+  return `
+    ${cabecalhoVoltar(m.id ? 'Editar médico' : 'Novo médico', volta || '#/registros/medico')}
+    <form class="formulario t-medico" data-form="medico" data-id="${esc(m.id)}" data-volta="${esc(volta)}">
+      ${CAMPOS_MEDICO.map(c => campo(c, m[c.id])).join('')}
+      <div class="acoes fixas">
+        <a class="botao" href="${esc(volta || '#/registros/medico')}">Cancelar</a>
+        <button class="botao principal">Salvar</button>
+      </div>
+    </form>`;
+}
+
+// Com o id de uma consulta, aproveita o que já foi escrito nela
+telas['novo-medico'] = consultaId => {
+  const c = consultaDe({ consultaId });
+  const daConsulta = c && trilha.at(-1) === '#/registro/' + c.id;
+  return formularioMedico(c ? { nome: c.profissional, especialidade: c.titulo, local: c.local } : {}, daConsulta ? trilha.at(-1) : '');
+};
+telas['editar-medico'] = id => medicoPorId(id) ? formularioMedico(medicoPorId(id), '#/medico/' + id) : telas.medico(id);
 
 telas.perfil = () => `
   ${cabecalhoVoltar('Perfil', '#/inicio')}
@@ -792,12 +924,12 @@ telas.ajustes = () => {
       <p>Remove o perfil, os registros e os anexos deste aparelho.</p>
       <button class="botao texto-perigo largo" data-acao="apagar-tudo">Apagar todos os dados</button>
     </section>
-    <p class="miudo">Protótipo 0.9. O app organiza informações e não substitui orientação médica.</p>`;
+    <p class="miudo">Protótipo 0.10. O app organiza informações e não substitui orientação médica.</p>`;
 };
 
 /* ---------- Navegação ---------- */
 
-const SEM_BARRA = ['novo', 'editar', 'boasvindas'];
+const SEM_BARRA = ['novo', 'editar', 'novo-medico', 'editar-medico', 'boasvindas'];
 let hashAtual = '';
 let revertendo = false;
 
@@ -815,7 +947,7 @@ function desenhar() {
   if (['inicio', 'registros', 'resumo', 'agenda'].includes(nome)) {
     origem = hashAtual || '#/inicio';
     trilha = [];
-  } else if (nome === 'registro') {
+  } else if (nome === 'registro' || nome === 'medico') {
     const i = trilha.indexOf(hashAtual);
     trilha = i < 0 ? [...trilha, hashAtual] : trilha.slice(0, i + 1);
   }
@@ -830,7 +962,7 @@ function desenhar() {
 
   const barra = $('#barra');
   barra.hidden = SEM_BARRA.includes(nome);
-  const secao = nome === 'registro' ? origem.split('/')[1] : nome;
+  const secao = ['registro', 'medico'].includes(nome) ? origem.split('/')[1] : nome;
   const ativo = secao === 'agenda' ? 'inicio' : secao;
   const item = (n, rotulo, ic) =>
     `<a href="#/${n}" ${n === ativo ? 'aria-current="page"' : ''}>${icone(ic)}${rotulo}</a>`;
@@ -1006,6 +1138,18 @@ const acoes = {
     irPara(destino);
     avisar('Registro excluído');
   },
+  async 'excluir-medico'(el) {
+    const m = medicoPorId(el.dataset.id);
+    const consultas = consultasDo(m);
+    if (!await confirmar('Excluir médico?', `${m.nome} sairá de Meus Médicos.` +
+      (consultas.length ? ' As consultas continuam guardadas.' : ''), 'Excluir')) return;
+    const destino = destinoVoltar();
+    await Dados.salvarComPerfil({ ...perfil, medicos: perfil.medicos.filter(x => x.id !== m.id) },
+      consultas.map(c => ({ ...c, medicoId: '' })));
+    await recarregar();
+    irPara(destino);
+    avisar('Médico excluído');
+  },
   'marcar-realizado'(el) {
     const marcado = registros.find(r => r.id === el.dataset.id).agendadoPara;
     abrirDialogo(`<form data-form="realizado" data-id="${esc(el.dataset.id)}">
@@ -1076,6 +1220,37 @@ const envios = {
     irPara('#/inicio');
     avisar('Perfil salvo');
   },
+  async medico(form) {
+    const antes = medicoPorId(form.dataset.id);
+    const m = { id: antes?.id ?? Dados.novoId(), ...lerForm(form, CAMPOS_MEDICO) };
+    const outros = perfil.medicos.filter(x => x.id !== m.id);
+    if (outros.some(x => mesmoNome(x.nome, m.nome) && mesmoNome(x.especialidade, m.especialidade))) {
+      return avisar('Este médico já está cadastrado.');
+    }
+    const alterados = new Map();
+    let vinculadas = 0;
+    if (antes?.nome !== m.nome) {
+      // Corrigir o nome vale para tudo o que é deste médico: consultas, exames, remédios e cirurgias
+      if (antes) {
+        const homonimo = outros.some(x => mesmoNome(x.nome, antes.nome));
+        registros.filter(r => mesmoNome(r.profissional, antes.nome) && (r.medicoId === m.id || (!homonimo && !medicoPorId(r.medicoId))))
+          .forEach(r => alterados.set(r.id, { ...r, profissional: m.nome }));
+      }
+      // Consultas antigas com o mesmo nome passam a fazer parte do cadastro
+      if (!outros.some(x => mesmoNome(x.nome, m.nome))) {
+        for (const r of registros) {
+          if (r.tipo !== 'consulta' || medicoPorId(r.medicoId) || !mesmoNome(r.profissional, m.nome)) continue;
+          alterados.set(r.id, { ...r, profissional: m.nome, medicoId: m.id });
+          vinculadas++;
+        }
+      }
+    }
+    await Dados.salvarComPerfil({ ...perfil, medicos: [...outros, m] }, [...alterados.values()]);
+    await recarregar();
+    formAlterado = false;
+    irPara(form.dataset.volta || '#/medico/' + m.id);
+    avisar('Médico salvo' + (vinculadas ? ` e vinculado a ${vinculadas} ${vinculadas === 1 ? 'consulta' : 'consultas'}` : ''));
+  },
   async realizado(form) {
     const r = registros.find(x => x.id === form.dataset.id);
     await Dados.salvar({ ...r, situacao: 'realizado', dataPedido: r.data, agendadoPara: '', data: form.elements.data.value });
@@ -1136,7 +1311,13 @@ document.addEventListener('submit', async e => {
 });
 
 document.addEventListener('input', e => {
-  if (e.target.closest('[data-form="registro"], [data-form="perfil"]')) formAlterado = true;
+  if (e.target.closest('[data-form="registro"], [data-form="perfil"], [data-form="medico"]')) formAlterado = true;
+  // Escrever o nome de quem já está cadastrado cria o vínculo; mudar o nome desfaz
+  const escolhaMedico = e.target.name === 'profissional' && e.target.form?.elements.medicoId;
+  if (escolhaMedico?.options && !mesmoNome(medicoPorId(escolhaMedico.value)?.nome, e.target.value)) {
+    escolhaMedico.value = medicoPorNome(e.target.value)?.id ?? '';
+    if (escolhaMedico.value) escolhaMedico.dataset.anterior = escolhaMedico.value;
+  }
   // Sugere o destaque enquanto a pessoa digita; se ela mexer na caixa, a escolha dela vale
   if (e.target.matches('[data-lista="condicoes"] [data-sub="atencao"]')) e.target.dataset.escolhido = 'sim';
   if (e.target.matches('[data-lista="condicoes"] [data-sub="nome"]')) {
@@ -1193,6 +1374,10 @@ document.addEventListener('change', async e => {
     } else if (el.name === 'consultaId') {
       const profissional = el.form.elements.profissional;
       if (!profissional.value.trim()) profissional.value = consultaDe({ consultaId: el.value })?.profissional ?? '';
+    } else if (el.name === 'medicoId') {
+      if (!el.value) return; // sem vínculo: mantém o que está escrito
+      preencherComMedico(el.form, medicoPorId(el.value), medicoPorId(el.dataset.anterior));
+      el.dataset.anterior = el.value;
     } else if (el.closest('[data-preferencia]')) {
       preferencias[el.name] = el.value;
       localStorage.setItem(el.name, el.value);

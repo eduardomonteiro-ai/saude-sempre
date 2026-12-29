@@ -4,7 +4,7 @@ App para o paciente guardar o próprio histórico de saúde (consultas, exames, 
 
 **Acesse:** https://eduardomonteiro-ai.github.io/saude-sempre/
 
-**Versão:** protótipo 0.9 · **Perfil atendido:** paciente / usuário comum · **Plataforma:** webapp para computador e celular, instalável e com uso sem internet
+**Versão:** protótipo 0.10 · **Perfil atendido:** paciente / usuário comum · **Plataforma:** webapp para computador e celular, instalável e com uso sem internet
 
 ## Sumário
 
@@ -35,7 +35,7 @@ Deixe a janela preta aberta enquanto usar o app. Em outros sistemas, ou pelo ter
 python servidor.py
 ```
 
-O endereço é http://localhost:5173. Na primeira tela, "Explorar com dados de exemplo" carrega uma pessoa fictícia, com 57 registros ao longo dos anos. Depois, o exemplo pode ser recarregado em Ajustes.
+O endereço é http://localhost:5173. Na primeira tela, "Explorar com dados de exemplo" carrega uma pessoa fictícia, com 57 registros ao longo dos anos e 6 médicos cadastrados. Depois, o exemplo pode ser recarregado em Ajustes.
 
 ### Instalar
 
@@ -84,6 +84,7 @@ O app **organiza informações fornecidas pelo paciente**. Ele não interpreta r
 | F17 | Agenda mensal com as ocorrências de cada dia e inclusão pela data | Pronta |
 | F18 | Destaque, no cabeçalho, das condições de saúde que merecem atenção | Pronta |
 | F19 | Levar compromissos para o calendário do aparelho, que envia o aviso | Pronta |
+| F20 | Meus Médicos: cadastro de profissionais que preenche e fica vinculado às consultas | Pronta |
 
 ## Telas e navegação
 
@@ -96,8 +97,11 @@ A barra inferior dá acesso a Início, Registros, "+", Médico e Ajustes. Ela so
 | Agenda | `#/agenda/<AAAA-MM-DD>` | Calendário do mês e detalhes do dia escolhido |
 | Registros | `#/registros/<tipo>` | Categorias na lateral, busca e cartões por ano |
 | Exames por situação | `#/registros/exame/<situação>` | Lista filtrada, aberta também pelas pendências do início |
+| Meus Médicos | `#/registros/medico` | Profissionais cadastrados, busca e sugestões a partir das consultas |
+| Médico cadastrado | `#/medico/<id>` | Contato, consultas vinculadas e atalho para nova consulta |
+| Cadastro de médico | `#/novo-medico`, `#/editar-medico/<id>` | Formulário; `#/novo-medico/<id da consulta>` aproveita os dados da consulta |
 | Detalhe | `#/registro/<id>` | Dados, etapas do exame, exames pedidos na consulta e anexos |
-| Novo | `#/novo/<tipo>` | Formulário; `#/novo/exame/<id da consulta>` já vem vinculado e `#/novo/<tipo>/<AAAA-MM-DD>` já vem com a data |
+| Novo | `#/novo/<tipo>` | Formulário; `#/novo/exame/<id da consulta>` já vem vinculado, `#/novo/consulta/<id do médico>` já vem com o médico e `#/novo/<tipo>/<AAAA-MM-DD>` já vem com a data |
 | Editar | `#/editar/<id>` | Mesmo formulário, preenchido |
 | Médico | `#/resumo` | Filtros, prévia do resumo e ações de envio |
 | Perfil | `#/perfil` | Informações pessoais |
@@ -124,6 +128,15 @@ A barra inferior dá acesso a Início, Registros, "+", Médico e Ajustes. Ela so
 
 - **RN07.** Um exame pode ter no máximo uma consulta de origem. Uma consulta pode ter vários exames.
 - **RN08.** Excluir a consulta mantém os exames e seus anexos, apenas sem o vínculo.
+
+### Meus Médicos
+
+- **RN25.** Escolher um médico na consulta preenche especialidade, profissional e local. O que a pessoa já tinha escrito em especialidade e local é mantido.
+- **RN26.** Digitar o nome de alguém já cadastrado cria o vínculo; trocar o nome desfaz.
+- **RN27.** Ao cadastrar um médico, as consultas antigas com o mesmo nome, sem vínculo, passam a fazer parte do cadastro. O app avisa quantas foram vinculadas.
+- **RN28.** A consulta guarda uma cópia dos dados. Mudar o local no cadastro vale só para as próximas consultas; corrigir o nome vale para todos os registros daquele profissional.
+- **RN29.** Excluir um médico mantém as consultas, apenas sem o vínculo.
+- **RN30.** Não é possível cadastrar duas vezes o mesmo nome com a mesma especialidade.
 
 ### Agenda e resumo
 
@@ -176,6 +189,7 @@ Banco local IndexedDB `saude-sempre`, com as coleções `registros` e `perfil`. 
 | `dataPedido` | data | exame | Data do pedido, depois que o exame é feito |
 | `agendadoPara` | data | exame | Data marcada, enquanto a situação for `pedido` |
 | `consultaId` | texto | exame | Consulta em que foi pedido |
+| `medicoId` | texto | consulta | Médico escolhido em Meus Médicos |
 | `notas` | texto | todos | Observações |
 | `anexos` | lista | todos | `id`, `nome`, `tipo` e conteúdo do arquivo (imagem ou PDF) |
 
@@ -187,10 +201,11 @@ Banco local IndexedDB `saude-sempre`, com as coleções `registros` e `perfil`. 
 | `condicoes` | lista de `{ nome, atencao }`; `atencao` indica destaque no cabeçalho |
 | `convenios` | lista de `{ nome, numero }` |
 | `contatos` | lista de `{ nome, telefone }` |
+| `medicos` | lista de `{ id, nome, especialidade, local, telefone, registro, notas }`; `registro` é o CRM ou equivalente |
 
 ### Cópia de segurança
 
-Arquivo JSON com `app`, `versao` (hoje 4), `perfil` e `registros`, incluindo os anexos. Cópias das versões anteriores continuam aceitas. Na restauração, os registros recebem novos identificadores e os vínculos entre exames e consultas são refeitos.
+Arquivo JSON com `app`, `versao` (hoje 5), `perfil` e `registros`, incluindo os anexos. Cópias das versões anteriores continuam aceitas. Na restauração, registros e médicos recebem novos identificadores e os vínculos são refeitos.
 
 ## Requisitos não funcionais
 
@@ -243,7 +258,9 @@ Use os dados de exemplo.
 10. Em "+", envie um PDF, salve e abra o documento.
 11. Abra uma consulta futura, toque em "Adicionar ao calendário" e confira data, horário e aviso no calendário.
 12. Cadastre mais de cinco remédios em uso e role a faixa do início para os lados.
-13. Repita a navegação com texto "Muito grande" e tema escuro.
+13. Em Meus Médicos, abra um médico e toque em "Nova consulta com este médico". Especialidade, profissional e local devem vir preenchidos.
+14. Toque em uma sugestão de "Aparecem nas suas consultas", salve e confira a consulta vinculada.
+15. Repita a navegação com texto "Muito grande" e tema escuro.
 
 ## Próximas versões
 
@@ -279,6 +296,7 @@ Antes da etapa 4: definir servidor e provedor de IA, pedir consentimento especí
 
 | Versão | Mudanças |
 |---|---|
+| 0.10 | Meus Médicos, com preenchimento automático da consulta; salvar pelo "+" volta a abrir o registro criado; início redistribuído no computador |
 | 0.9 | Compromissos no calendário do aparelho, envio de PDF pelo "+" e faixa de remédios com rolagem |
 | 0.8 | Webapp instalável, uso sem internet e layout para computador |
 | 0.7 | Agenda, exame com data marcada, condições de atenção no cabeçalho e exemplo com 57 registros |

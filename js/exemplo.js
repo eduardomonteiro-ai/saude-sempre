@@ -25,6 +25,17 @@ const Exemplo = (() => {
   const OFTALMO = 'Dr. Ivo Sales';
   const LAB = 'Laboratório Modelo';
 
+  // [nome, especialidade, local, telefone, registro, notas]
+  // Só os principais: os demais profissionais das consultas aparecem no app como sugestão de cadastro.
+  const MEDICOS = [
+    [CARDIO, 'Cardiologia', 'Clínica Central', '(11) 90000-0010', 'CRM 000001 (fictício)', 'Pede as medições de pressão dos últimos 15 dias.'],
+    [CLINICO, 'Clínica geral', 'UBS Jardim', '(11) 90000-0011', 'CRM 000002 (fictício)', 'Acompanha o histórico completo.'],
+    [ENDOCRINO, 'Endocrinologia', 'Clínica Central', '(11) 90000-0012', 'CRM 000003 (fictício)', 'Atende às terças e quintas.'],
+    [GINECO, 'Ginecologia', 'Hospital Modelo', '(11) 90000-0013', 'CRM 000004 (fictício)', ''],
+    [OFTALMO, 'Oftalmologia', 'Instituto da Visão', '(11) 90000-0014', 'CRM 000005 (fictício)', 'Ir com acompanhante quando for dilatar a pupila.'],
+    ['Dra. Paula Reis', 'Dentista', 'Odonto Bairro', '(11) 90000-0015', 'CRO 000006 (fictício)', ''],
+  ];
+
   // [chave, dias, hora, título, profissional, local, notas]
   const CONSULTAS = [
     ['c-cardio-prox', 9, '14:30', 'Cardiologia', CARDIO, 'Clínica Central', 'Levar o hemograma e as medições de pressão dos últimos 15 dias.'],
@@ -136,8 +147,11 @@ const Exemplo = (() => {
       id: Dados.novoId(), titulo: '', data: '', hora: '', profissional: '', local: '', dose: '',
       motivo: '', notas: '', emUso: false, anexos: [], ...campos,
     });
+    const medicos = MEDICOS.map(([nome, especialidade, local, telefone, registro, notas]) =>
+      ({ id: Dados.novoId(), nome, especialidade, local, telefone, registro, notas }));
+    const medicoId = nome => medicos.find(m => m.nome === nome)?.id ?? '';
     const consultas = new Map(CONSULTAS.map(([chave, dias, hora, titulo, profissional, local, notas]) =>
-      [chave, novo({ tipo: 'consulta', data: diaUtil(dias), hora, titulo, profissional, local, notas })]));
+      [chave, novo({ tipo: 'consulta', data: diaUtil(dias), hora, titulo, profissional, local, notas, medicoId: medicoId(profissional) })]));
 
     const exames = await Promise.all(EXAMES.map(async ([origem, situacao, dias, titulo, local, notas, linhas]) => {
       const consulta = consultas.get(origem);
@@ -152,7 +166,7 @@ const Exemplo = (() => {
       });
     }));
 
-    await Dados.substituirTudo(structuredClone(PERFIL), [
+    await Dados.substituirTudo({ ...structuredClone(PERFIL), medicos }, [
       ...consultas.values(),
       ...exames,
       ...REMEDIOS.map(([emUso, dias, titulo, dose, motivo, profissional, notas]) =>

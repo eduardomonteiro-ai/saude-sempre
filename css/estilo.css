@@ -17,6 +17,7 @@
 .t-medicamento { --cor: #a3450b; }
 .t-vacina { --cor: #17694a; }
 .t-cirurgia { --cor: #0b6075; }
+.t-medico { --cor: #5b3a9e; }
 
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -91,6 +92,7 @@ main { padding: 0 1rem calc(var(--barra) + env(safe-area-inset-bottom) + 2rem); 
 .semana .hoje { background: color-mix(in srgb, var(--azul) 14%, var(--papel)); }
 .pontos { display: flex; justify-content: center; gap: 3px; height: 7px; margin-top: 2px; }
 .pontos i { width: 7px; height: 7px; border-radius: 50%; background: light-dark(var(--cor), color-mix(in srgb, var(--cor) 45%, white)); }
+.sem-compromisso { flex: 1; display: grid; place-content: center; padding: 1rem; text-align: center; color: var(--suave); }
 .pendencia .selo { width: 3.200rem; height: 3.200rem; }
 .pendencia > span:nth-child(2) { display: grid; flex: 1; min-width: 0; }
 .pendencia > span:nth-child(2) > span { color: var(--suave); font-size: .9rem; overflow-wrap: anywhere; }
@@ -111,6 +113,8 @@ main { padding: 0 1rem calc(var(--barra) + env(safe-area-inset-bottom) + 2rem); 
 .atalho:nth-child(-n+2) .icone { width: 2.700rem; height: 2.700rem; stroke-width: 1.500; margin-left: -.3rem; }
 .atalho:nth-child(-n+2) b { font-size: 1.700rem; line-height: 1.300; }
 .atalho:nth-child(-n+2) strong { font-size: 1.150rem; }
+.atalho.t-medico { grid-column: 1 / -1; display: flex; align-items: center; gap: .75rem; min-height: 3.500rem; }
+.atalho.t-medico strong { flex: 1; }
 .escolha:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .atalho:active, .cartao:active, .botao:active, .remedio:active { transform: scale(.98); }
 .titulo-secao { display: flex; justify-content: space-between; align-items: baseline; margin: 1.350rem 0 .5rem; }
@@ -133,14 +137,19 @@ main { padding: 0 1rem calc(var(--barra) + env(safe-area-inset-bottom) + 2rem); 
 main[data-nome="registros"] { padding-left: 0; padding-right: 0; }
 main[data-nome="registros"] .topo { padding-left: 1rem; padding-right: 1rem; }
 .fichario { display: grid; grid-template-columns: 5.400rem 1fr; min-height: 70dvh; }
-.abas { display: grid; align-content: start; gap: .25rem; position: sticky; top: .5rem; align-self: start; }
-.abas a { display: grid; justify-items: center; gap: .2rem; padding: .8rem .25rem; font-size: .8rem; font-weight: 600; color: var(--suave); border-radius: 0 14px 14px 0; }
+.abas { display: grid; align-content: start; gap: .25rem; position: sticky; top: .5rem; align-self: start; max-height: calc(100dvh - var(--barra) - env(safe-area-inset-bottom) - 1rem); overflow-y: auto; scrollbar-width: none; }
+.abas a { display: grid; justify-items: center; gap: .2rem; padding: .8rem .25rem; font-size: .8rem; font-weight: 600; text-align: center; color: var(--suave); border-radius: 0 14px 14px 0; }
 .abas a[aria-current] { background: var(--cor); color: #fff; }
 .folhas { padding: 0 1rem 0 .75rem; min-width: 0; }
 .busca { display: flex; align-items: center; gap: .5rem; padding: 0 .75rem; background: var(--papel); border: 1px solid var(--linha); border-radius: 12px; margin-bottom: .6rem; }
 .busca:focus-within { outline: 3px solid var(--destaque); }
 .busca input { flex: 1; min-width: 0; border: 0; background: none; outline: none; min-height: 2.900rem; }
 .ano { font-size: 1rem; color: var(--suave); margin: 1.100rem 0 .4rem; }
+
+.pilha-medicos { margin-top: .6rem; }
+.dica-sugeridos { margin-bottom: .5rem; }
+.sugerido { background: none; border: 1.500px dashed light-dark(#8089a8, #6a7391); }
+.sugerido .selo { background: none; color: var(--destaque); }
 
 .filtro { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .6rem; }
 .filtro a { display: inline-flex; align-items: center; gap: .35rem; min-height: 2.500rem; padding: .2rem .7rem; border: 1px solid var(--linha); border-radius: 10px; background: var(--papel); font-size: .85rem; }
@@ -203,7 +212,7 @@ label:has(> input:focus-visible) { outline: 3px solid var(--destaque); outline-o
 .marcar input { width: 1.400rem; height: 1.400rem; accent-color: var(--azul); }
 .fixas { position: sticky; bottom: 0; margin: 0 -1rem; padding: .75rem 1rem calc(.75rem + env(safe-area-inset-bottom)); background: var(--fundo); }
 main[data-nome="perfil"] .fixas { bottom: calc(var(--barra) + env(safe-area-inset-bottom)); }
-main[data-nome="novo"], main[data-nome="editar"] { padding-bottom: 0; }
+main:is([data-nome="novo"], [data-nome="editar"], [data-nome="novo-medico"], [data-nome="editar-medico"]) { padding-bottom: 0; }
 .chips { display: flex; flex-wrap: wrap; gap: .5rem; }
 .chips legend { font-weight: 600; margin-bottom: .4rem; }
 .chips label { display: inline-flex; align-items: center; min-height: 2.750rem; padding: .3rem .9rem; border: 1px solid var(--linha); border-radius: 99px; background: var(--papel); cursor: pointer; }
@@ -295,7 +304,7 @@ main[data-nome="boasvindas"] { padding-bottom: 0; }
   body:has(#barra:not([hidden])) .app { padding-left: 14rem; }
   .app { max-width: none; }
   main { max-width: 68rem; margin: 0 auto; padding: 0 2rem 3rem; }
-  main:is([data-nome="registro"], [data-nome="novo"], [data-nome="editar"], [data-nome="perfil"], [data-nome="resumo"], [data-nome="ajustes"]) { max-width: 46rem; }
+  main:is([data-nome="registro"], [data-nome="medico"], [data-nome="novo"], [data-nome="editar"], [data-nome="novo-medico"], [data-nome="editar-medico"], [data-nome="perfil"], [data-nome="resumo"], [data-nome="ajustes"]) { max-width: 46rem; }
   main[data-nome="boasvindas"] { max-width: 32rem; }
   main[data-nome="perfil"] .fixas { bottom: 0; }
 
@@ -309,7 +318,14 @@ main[data-nome="boasvindas"] { padding-bottom: 0; }
 
   .gerais { margin: 1.500rem 0 0; padding: 1.250rem 1.500rem; border-radius: 22px; }
   .gerais::before { right: 8rem; }
-  .inicio { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto 1fr; grid-template-areas: "remedios remedios" "agenda historico" "agenda ultimos"; column-gap: 1.500rem; }
+  .inicio { display: grid; grid-template-columns: 1fr 1fr; grid-template-areas: "remedios remedios" "agenda historico" "ultimos ultimos"; column-gap: 1.500rem; }
+  /* Agenda e histórico terminam na mesma linha; os últimos registros ficam lado a lado embaixo */
+  .s-agenda, .s-historico { display: flex; flex-direction: column; }
+  .painel, .atalhos { flex: 1; }
+  .painel { display: flex; flex-direction: column; }
+  .painel > a { flex: 1 0 auto; }
+  .atalhos { grid-template-rows: minmax(auto, 9.250rem) minmax(auto, 7.250rem) auto; align-content: start; }
+  .s-ultimos .pilha { grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); }
   .s-remedios { grid-area: remedios; min-width: 0; }
   .s-agenda { grid-area: agenda; min-width: 0; }
   .s-historico { grid-area: historico; min-width: 0; }

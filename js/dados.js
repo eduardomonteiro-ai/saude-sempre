@@ -13,6 +13,8 @@ const Dados = (() => {
     contatos: ['nome', 'telefone'],
   };
 
+  const CAMPOS_MEDICO = ['id', 'nome', 'especialidade', 'registro', 'local', 'telefone', 'notas'];
+
   let conexao;
 
   function abrir() {
@@ -53,6 +55,11 @@ const Dados = (() => {
       .forEach(x => r.put({ ...x, consultaId: '' }));
   });
   const salvarPerfil = perfil => transacao('readwrite', (_, p) => p.put(perfil, 'eu'));
+  // Perfil (onde fica o cadastro de médicos) e consultas afetadas mudam juntos ou não mudam
+  const salvarComPerfil = (perfil, alterados) => transacao('readwrite', (r, p) => {
+    p.put(perfil, 'eu');
+    alterados.forEach(x => r.put(x));
+  });
   const apagarTudo = () => transacao('readwrite', (r, p) => { r.clear(); p.clear(); });
 
   const substituirTudo = (perfil, registros) => transacao('readwrite', (r, p) => {
@@ -85,7 +92,7 @@ const Dados = (() => {
       }
       saida.push({ ...r, anexos });
     }
-    const json = JSON.stringify({ app: 'saude-sempre', versao: 4, perfil, registros: saida });
+    const json = JSON.stringify({ app: 'saude-sempre', versao: 5, perfil, registros: saida });
     return new Blob([json], { type: 'application/json' });
   }
 
@@ -116,6 +123,9 @@ const Dados = (() => {
       const { nome } = escolher(c, ['nome']);
       return { nome, atencao: typeof c?.atencao === 'boolean' ? c.atencao : pedeAtencao(nome) };
     }).filter(c => c.nome);
+    perfil.medicos = (Array.isArray(p?.medicos) ? p.medicos : [])
+      .map(m => escolher(m, CAMPOS_MEDICO)).filter(m => m.nome)
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
     return perfil;
   }
 
@@ -125,6 +135,13 @@ const Dados = (() => {
     if (bruto?.app !== 'saude-sempre' || !Array.isArray(bruto.registros)) {
       throw new Error('Arquivo não reconhecido');
     }
+    const perfil = normalizarPerfil(bruto.perfil);
+    const novosMedicos = new Map();
+    perfil.medicos.forEach(m => {
+      const id = novoId();
+      novosMedicos.set(m.id, id);
+      m.id = id;
+    });
     const registros = [];
     const novosIds = new Map(); // id na cópia -> id novo, para refazer os vínculos
     for (const r of bruto.registros) {
@@ -147,13 +164,14 @@ const Dados = (() => {
       registros.push({
         ...escolher(r, CAMPOS_REGISTRO), id, tipo: r.tipo, emUso: r.emUso === true, anexos,
         consultaId: r.tipo === 'exame' ? r.consultaId : '',
+        medicoId: (r.tipo === 'consulta' && r.medicoId && novosMedicos.get(r.medicoId)) || '',
         situacao: r.tipo === 'exame' && SITUACOES_EXAME.includes(r.situacao) ? r.situacao : '',
         dataPedido: DATA_VALIDA.test(r.dataPedido) ? r.dataPedido : '',
         agendadoPara: r.situacao === 'pedido' && DATA_VALIDA.test(r.agendadoPara) ? r.agendadoPara : '',
       });
     }
     registros.forEach(r => { r.consultaId = novosIds.get(r.consultaId) ?? ''; });
-    return { perfil: normalizarPerfil(bruto.perfil), registros };
+    return { perfil, registros };
   }
 
   /* ---------- Datas ---------- */
@@ -169,7 +187,7 @@ const Dados = (() => {
   }
 
   return {
-    listar, obterPerfil, salvar, excluir, salvarPerfil, apagarTudo, substituirTudo,
+    listar, obterPerfil, salvar, excluir, salvarPerfil, salvarComPerfil, apagarTudo, substituirTudo,
     exportar, lerBackup, novoId, tipoAceito, dataISO, paraISO,
     TIPOS_REGISTRO, normalizarPerfil, pedeAtencao,
   };

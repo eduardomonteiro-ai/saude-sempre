@@ -2,6 +2,8 @@
 
 App para o paciente guardar o próprio histórico de saúde (consultas, exames, remédios, vacinas e cirurgias) e apresentá-lo a qualquer médico.
 
+**Acesse:** https://eduardomonteiro-ai.github.io/saude-sempre/
+
 **Versão:** protótipo 0.8 · **Perfil atendido:** paciente / usuário comum · **Plataforma:** webapp para computador e celular, instalável e com uso sem internet
 
 ## Sumário
@@ -37,7 +39,7 @@ O endereço é http://localhost:5173. Na primeira tela, "Explorar com dados de e
 
 ### Instalar
 
-A instalação exige que o app esteja publicado em um endereço `https`, ou aberto neste computador por `localhost`.
+Abra https://eduardomonteiro-ai.github.io/saude-sempre/ no aparelho em que quer instalar. Cada envio para a branch `main` atualiza esse endereço.
 
 - **Android e computador (Chrome ou Edge):** Ajustes > Instalar, ou o menu do navegador.
 - **iPhone e iPad (Safari):** Compartilhar > Adicionar à Tela de Início. O app instalado tem dados separados dos do Safari; se já houver cadastro, leve-o com a cópia de segurança.
@@ -235,7 +237,6 @@ Use os dados de exemplo.
 ## Próximas versões
 
 **Etapa 1: uso real no celular**
-- Publicação em endereço `https`, para instalar no celular
 - PIN ou biometria e cópia protegida por senha (F12)
 - Testes com pacientes, inclusive idosos
 

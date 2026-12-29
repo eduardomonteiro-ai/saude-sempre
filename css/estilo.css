@@ -66,8 +66,16 @@ main { padding: 0 1rem calc(var(--barra) + env(safe-area-inset-bottom) + 2rem); 
 .atencao li { display: inline-flex; align-items: center; gap: .35rem; padding: .2rem .65rem .2rem .5rem; border-radius: 8px; background: #ffd873; color: #3a2600; font-size: .9rem; font-weight: 700; overflow-wrap: anywhere; }
 .atencao .icone { width: 1.100rem; height: 1.100rem; stroke-width: 2.200; }
 
-/* Remédios em uso: quatro por linha; acima disso, a faixa rola para o lado */
+/* Remédios em uso: até quatro cabem na linha; com mais, o último aparece cortado para mostrar que a faixa rola */
 .em-uso { display: grid; grid-auto-flow: column; grid-auto-columns: max(5rem, calc((100% - 1.500rem) / 4)); gap: .5rem; overflow-x: auto; scroll-snap-type: x proximity; margin: 0 -1rem; padding: 4px 1rem; scroll-padding: 1rem; scrollbar-width: none; }
+.em-uso:has(> :nth-child(5)) { grid-auto-columns: max(5rem, calc((100% - 1.500rem) / 3.600)); }
+.conta { color: var(--suave); font-weight: 600; }
+.titulo-secao:has(.setas) { align-items: center; }
+.setas { display: flex; margin: 0 .5rem 0 auto; }
+.setas[hidden] { display: none; }
+.setas button { margin: 0; border: 0; background: none; color: var(--destaque); }
+.setas button:disabled { opacity: .35; }
+@media (hover: none) { .setas { display: none; } }
 .remedio { scroll-snap-align: start; display: grid; justify-items: center; align-content: start; gap: .35rem; min-height: 5.750rem; padding: .7rem .3rem .5rem; border-radius: 14px; background: var(--papel); text-align: center; font-size: .8rem; font-weight: 600; line-height: 1.250; }
 .remedio .icone { width: 2.250rem; height: 2.250rem; padding: .4rem; border-radius: 50%; background: var(--cor); color: #fff; }
 .remedio.novo .icone { background: none; color: var(--destaque); }
@@ -306,7 +314,8 @@ main[data-nome="boasvindas"] { padding-bottom: 0; }
   .s-agenda { grid-area: agenda; min-width: 0; }
   .s-historico { grid-area: historico; min-width: 0; }
   .s-ultimos { grid-area: ultimos; min-width: 0; }
-  .em-uso { grid-auto-columns: 8.500rem; margin: 0; padding: 4px 0; }
+  .em-uso, .em-uso:has(> :nth-child(5)) { grid-auto-columns: 8.500rem; }
+  .em-uso { margin: 0; padding: 4px 0; }
 
   main[data-nome="registros"] { padding-left: 2rem; padding-right: 2rem; }
   main[data-nome="registros"] .topo { padding-left: 0; padding-right: 0; }
@@ -329,6 +338,11 @@ dialog::backdrop { background: rgb(10 14 30 / .55); }
 dialog h2 { font-size: 1.250rem; margin-bottom: .75rem; }
 .gaveta { width: 100%; max-width: 30rem; margin: auto auto 0; border-radius: 20px 20px 0 0; padding-bottom: calc(1.250rem + env(safe-area-inset-bottom)); }
 .foto-rapida { display: flex; align-items: center; gap: .9rem; padding: 1rem; border-radius: 12px; background: var(--azul); color: #fff; cursor: pointer; }
+.foto-rapida.clara { margin-top: .6rem; background: color-mix(in srgb, var(--azul) 14%, var(--papel)); color: var(--tinta); }
+.ao-calendario { margin: .25rem 0 1.250rem; }
+.anexar-pdf { flex-basis: 100%; }
+.opcoes-calendario { display: grid; gap: .6rem; margin: 1rem 0; }
+dialog .miudo { margin-bottom: 1rem; }
 .foto-rapida > span { display: grid; }
 .foto-rapida > span > span { font-size: .9rem; }
 .grade-tipos { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin: .6rem 0; }

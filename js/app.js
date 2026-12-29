@@ -126,7 +126,7 @@ let perfil = null;
 let registros = [];
 let busca = '';
 let anexosForm = [];     // anexos do formulário aberto
-let fotoPendente = null; // foto tirada pelo botão "+", à espera do formulário
+let fotoPendente = null; // foto ou PDF incluído pelo botão "+", à espera do formulário
 let formAlterado = false;
 let urls = [];
 let origem = '#/registros'; // tela de onde o detalhe foi aberto, para o Voltar
@@ -306,7 +306,11 @@ function abrirInclusao(el) {
     <h2>${dia ? `Adicionar em ${formatar(dia, { day: 'numeric', month: 'long' })}` : 'O que você quer guardar?'}</h2>
     ${dia ? '' : `<label class="foto-rapida">${icone('camera')}
       <span><strong>Fotografar um exame</strong><span>Tire a foto agora e complete os dados em seguida</span></span>
-      <input type="file" accept="image/*" capture="environment" data-foto-rapida>
+      <input type="file" accept="image/*" capture="environment" data-exame-rapido>
+    </label>
+    <label class="foto-rapida clara">${icone('resumo')}
+      <span><strong>Enviar um PDF</strong><span>Exame ou laudo que já está no aparelho</span></span>
+      <input type="file" accept="application/pdf,.pdf" data-exame-rapido>
     </label>`}
     <div class="grade-tipos">
       ${Object.entries(TIPOS).map(([t, d]) =>
@@ -363,7 +367,12 @@ telas.inicio = () => {
     </header>
     <div class="inicio">
     <section class="s-remedios" aria-labelledby="t-em-uso">
-      <div class="titulo-secao"><h2 id="t-em-uso">Remédios em uso</h2></div>
+      <div class="titulo-secao"><h2 id="t-em-uso">Remédios em uso${emUso.length ? ` <span class="conta">${emUso.length}</span>` : ''}</h2>
+        <span class="setas" hidden>
+          <button class="botao-icone" data-acao="rolar-remedios" data-sentido="-1" aria-label="Remédios anteriores">${icone('voltar')}</button>
+          <button class="botao-icone" data-acao="rolar-remedios" data-sentido="1" aria-label="Próximos remédios">${icone('seta')}</button>
+        </span>
+        ${emUso.length ? '<a href="#/registros/medicamento">Ver todos</a>' : ''}</div>
       <div class="em-uso t-medicamento">
         ${emUso.map(r => `<a class="remedio" href="#/registro/${esc(r.id)}">${icone('medicamento')}<span>${esc(r.titulo)}</span></a>`).join('')}
         <a class="remedio novo" href="#/novo/medicamento" aria-label="Adicionar remédio em uso">${icone('mais')}<span>Adicionar</span></a>
@@ -548,6 +557,7 @@ telas.registro = id => {
       <div class="detalhe-titulo"><span class="selo">${icone(r.tipo)}</span><h2>${esc(r.titulo)}</h2></div>
       ${r.tipo === 'exame' ? etapasExame(r) : ''}
       <dl>${linhas}${r.dataPedido ? `<div><dt>Data do pedido</dt><dd>${formatar(r.dataPedido, { dateStyle: 'long' })}</dd></div>` : ''}</dl>
+      ${eventoDe(r) ? `<button class="botao largo ao-calendario" data-acao="calendario" data-id="${esc(r.id)}">${icone('agenda')}Adicionar ao calendário</button>` : ''}
       <h3>Anexos</h3>
       ${r.anexos.length ? `<div class="anexos">${r.anexos.map(a => miniatura(a)).join('')}</div>`
         : '<p class="miudo">Nenhum documento anexado. Toque em Editar para incluir uma foto ou PDF.</p>'}
@@ -584,8 +594,9 @@ function formulario(tipo, r, volta = '') {
         <legend>Documentos</legend>
         <div class="anexos" id="anexos-form"></div>
         <div class="acoes">
+          <label class="botao anexar-pdf">${icone('resumo')}Anexar PDF<input type="file" accept="application/pdf,.pdf" multiple data-anexar></label>
           <label class="botao">${icone('camera')}Tirar foto<input type="file" accept="image/*" capture="environment" data-anexar></label>
-          <label class="botao">${icone('clipe')}Anexar<input type="file" accept="image/*,application/pdf" multiple data-anexar></label>
+          <label class="botao">${icone('clipe')}Galeria<input type="file" accept="image/*" multiple data-anexar></label>
         </div>
       </fieldset>
       ${TIPOS[tipo].campos.map(c => campo(comRotuloDaData(c, r), r[c.id])).join('')}
@@ -781,7 +792,7 @@ telas.ajustes = () => {
       <p>Remove o perfil, os registros e os anexos deste aparelho.</p>
       <button class="botao texto-perigo largo" data-acao="apagar-tudo">Apagar todos os dados</button>
     </section>
-    <p class="miudo">Protótipo 0.8. O app organiza informações e não substitui orientação médica.</p>`;
+    <p class="miudo">Protótipo 0.9. O app organiza informações e não substitui orientação médica.</p>`;
 };
 
 /* ---------- Navegação ---------- */
@@ -812,6 +823,10 @@ function desenhar() {
   $('#tela').innerHTML = telas[nome](...args);
   $('#tela').dataset.nome = nome;
   if (nome === 'novo' || nome === 'editar') desenharAnexosForm();
+  if (nome === 'inicio') {
+    $('.em-uso').scrollLeft = voltando ? rolagemRemedios : 0;
+    ajustarSetas();
+  }
 
   const barra = $('#barra');
   barra.hidden = SEM_BARRA.includes(nome);
@@ -853,10 +868,84 @@ addEventListener('hashchange', async () => {
 });
 addEventListener('beforeunload', e => { if (formAlterado) e.preventDefault(); });
 
+/* ---------- Faixa de remédios ---------- */
+
+let rolagemRemedios = 0; // mantém a posição ao voltar de um remédio
+
+// As setas só aparecem quando há remédios fora da tela
+function ajustarSetas() {
+  const faixa = $('.em-uso');
+  if (!faixa) return;
+  const sobra = faixa.scrollWidth - faixa.clientWidth;
+  $('.setas').hidden = sobra <= 1;
+  const [anterior, proxima] = $$('.setas button');
+  anterior.disabled = faixa.scrollLeft <= 1;
+  proxima.disabled = faixa.scrollLeft >= sobra - 1;
+}
+addEventListener('resize', ajustarSetas);
+document.addEventListener('scroll', e => { // "scroll" não borbulha: precisa da captura
+  if (!e.target.classList?.contains('em-uso')) return;
+  rolagemRemedios = e.target.scrollLeft;
+  ajustarSetas();
+}, true);
+
+/* ---------- Calendário do aparelho ---------- */
+
+// Um site não consegue escrever direto na agenda do celular. O app entrega o compromisso
+// pronto, e a própria agenda cuida do aviso. As anotações não são enviadas.
+function eventoDe(r) {
+  const c = compromissos().find(x => x.r.id === r.id);
+  if (!c) return null;
+  const compacta = d => Dados.paraISO(d).replaceAll('-', '');
+  const inicio = new Date(`${c.data}T${c.hora || '00:00'}`);
+  const fim = new Date(inicio);
+  if (c.hora) fim.setHours(fim.getHours() + 1); else fim.setDate(fim.getDate() + 1);
+  const comHora = d => `${compacta(d)}T${d.toTimeString().slice(0, 5).replace(':', '')}00`;
+  const texto = c.hora ? comHora : compacta;
+  return {
+    id: r.id, titulo: `${TIPOS[r.tipo].um}: ${r.titulo}`, local: r.local ?? '', detalhe: r.profissional ?? '',
+    diaInteiro: !c.hora, inicio: texto(inicio), fim: texto(fim),
+  };
+}
+
+const linkGoogle = e => 'https://calendar.google.com/calendar/render?' + new URLSearchParams({
+  action: 'TEMPLATE', text: e.titulo, dates: `${e.inicio}/${e.fim}`, location: e.local, details: e.detalhe,
+});
+
+function arquivoAgenda(e) {
+  const seguro = t => t.replace(/[\\;,]/g, '\\$&').replace(/\r?\n/g, '\\n');
+  const tipo = e.diaInteiro ? ';VALUE=DATE' : '';
+  const aviso = quando => ['BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + seguro(e.titulo), 'TRIGGER:' + quando, 'END:VALARM'];
+  const agora = new Date().toISOString().replace(/[-:]|\.\d+/g, '');
+  const linhas = [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Saude Sempre//PT-BR', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
+    `UID:${e.id}@saude-sempre`, 'DTSTAMP:' + agora, 'SEQUENCE:' + Math.floor(Date.now() / 1000),
+    `DTSTART${tipo}:${e.inicio}`, `DTEND${tipo}:${e.fim}`, 'SUMMARY:' + seguro(e.titulo),
+    ...(e.local ? ['LOCATION:' + seguro(e.local)] : []), ...(e.detalhe ? ['DESCRIPTION:' + seguro(e.detalhe)] : []),
+    // Sem horário, o evento começa à meia-noite: 12 horas antes é o meio-dia da véspera
+    ...(e.diaInteiro ? aviso('-PT12H') : [...aviso('-P1D'), ...aviso('-PT2H')]),
+    'END:VEVENT', 'END:VCALENDAR',
+  ];
+  // O formato limita cada linha a 75 bytes; 35 letras cabem mesmo com acentos
+  const dobrar = l => [...l].reduce((s, letra, i) => s + (i && i % 35 === 0 ? '\r\n ' : '') + letra, '');
+  return new Blob([linhas.map(dobrar).join('\r\n') + '\r\n'], { type: 'text/calendar' });
+}
+
+function baixar(blob, nome) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = nome;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
 /* ---------- Anexos ---------- */
 
 function prepararAnexos(arquivos) {
-  const aceitos = [...arquivos].filter(f => Dados.tipoAceito(f.type));
+  const aceitos = [...arquivos]
+    // Alguns celulares não informam o tipo do arquivo; nesse caso vale a extensão
+    .map(f => !Dados.tipoAceito(f.type) && /\.pdf$/i.test(f.name) ? new File([f], f.name, { type: 'application/pdf' }) : f)
+    .filter(f => Dados.tipoAceito(f.type));
   if (aceitos.length < arquivos.length) avisar('Só é possível anexar imagens e PDF.');
   return aceitos.map(f => ({ id: Dados.novoId(), nome: f.name, tipo: f.type, blob: f }));
 }
@@ -869,6 +958,31 @@ function desenharAnexosForm() {
 
 const acoes = {
   incluir: abrirInclusao,
+  'rolar-remedios'(el) {
+    const faixa = $('.em-uso');
+    const suave = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    faixa.scrollBy({ left: el.dataset.sentido * faixa.clientWidth * .8, behavior: suave ? 'smooth' : 'auto' });
+  },
+  calendario(el) {
+    const r = registros.find(x => x.id === el.dataset.id);
+    const evento = eventoDe(r);
+    if (!evento) return desenhar(); // o horário passou com a tela aberta
+    abrirDialogo(`
+      <h2>Adicionar ao calendário</h2>
+      <p>O calendário do aparelho avisa você perto da data.</p>
+      <div class="opcoes-calendario">
+        <a class="botao principal largo" href="${esc(linkGoogle(evento))}" target="_blank" rel="noopener noreferrer" data-acao="fechar">Google Agenda</a>
+        <button class="botao largo" data-acao="baixar-evento" data-id="${esc(r.id)}">iPhone, Outlook e outros</button>
+      </div>
+      <p class="miudo">Vão para o calendário o nome, a data, o profissional e o local. Suas anotações e anexos não vão. Se mudar a data aqui, atualize também no calendário.</p>
+      <form method="dialog"><button class="botao largo">Cancelar</button></form>`);
+  },
+  'baixar-evento'(el) {
+    const evento = eventoDe(registros.find(x => x.id === el.dataset.id));
+    $('#dialogo').close();
+    baixar(arquivoAgenda(evento), 'compromisso.ics');
+    avisar('Abra o arquivo baixado para salvar no calendário.');
+  },
   async instalar() {
     const pedido = convite;
     convite = null; // o navegador só aceita usar o convite uma vez
@@ -937,11 +1051,7 @@ const acoes = {
     }
   },
   async exportar() {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(await Dados.exportar());
-    a.download = `saude-sempre-${Dados.dataISO()}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    baixar(await Dados.exportar(), `saude-sempre-${Dados.dataISO()}.json`);
     avisar('Cópia gerada');
   },
   async 'apagar-tudo'() {
@@ -1046,7 +1156,7 @@ document.addEventListener('change', async e => {
       anexosForm.push(...prepararAnexos(el.files));
       el.value = '';
       desenharAnexosForm();
-    } else if (el.dataset.fotoRapida !== undefined) {
+    } else if (el.dataset.exameRapido !== undefined) {
       [fotoPendente] = prepararAnexos(el.files);
       if (fotoPendente) {
         $('#dialogo').close();

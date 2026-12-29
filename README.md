@@ -4,7 +4,7 @@ App para o paciente guardar o próprio histórico de saúde (consultas, exames, 
 
 **Acesse:** https://eduardomonteiro-ai.github.io/saude-sempre/
 
-**Versão:** protótipo 0.8 · **Perfil atendido:** paciente / usuário comum · **Plataforma:** webapp para computador e celular, instalável e com uso sem internet
+**Versão:** protótipo 0.9 · **Perfil atendido:** paciente / usuário comum · **Plataforma:** webapp para computador e celular, instalável e com uso sem internet
 
 ## Sumário
 
@@ -67,7 +67,7 @@ O app **organiza informações fornecidas pelo paciente**. Ele não interpreta r
 |---|---|---|
 | F01 | Registrar, editar, buscar e excluir consultas, exames, remédios, vacinas e cirurgias | Pronta |
 | F02 | Anexar fotos e PDFs aos registros | Pronta |
-| F03 | Fotografar um exame e completar os dados depois | Pronta |
+| F03 | Fotografar um exame ou enviar um PDF pelo botão "+" e completar os dados depois | Pronta |
 | F04 | Perfil com várias condições de saúde, convênios e contatos de emergência | Pronta |
 | F05 | Vincular o exame à consulta em que foi pedido | Pronta |
 | F06 | Acompanhar a situação do exame: pedido, realizado e com resultado | Pronta |
@@ -83,6 +83,7 @@ O app **organiza informações fornecidas pelo paciente**. Ele não interpreta r
 | F16 | Visão do médico | Planejada |
 | F17 | Agenda mensal com as ocorrências de cada dia e inclusão pela data | Pronta |
 | F18 | Destaque, no cabeçalho, das condições de saúde que merecem atenção | Pronta |
+| F19 | Levar compromissos para o calendário do aparelho, que envia o aviso | Pronta |
 
 ## Telas e navegação
 
@@ -113,7 +114,7 @@ A barra inferior dá acesso a Início, Registros, "+", Médico e Ajustes. Ela so
 | `resultado` | Resultado recebido | Data da realização | Nenhuma |
 
 - **RN01.** A situação é obrigatória ao salvar um exame.
-- **RN02.** Um exame criado a partir da consulta começa como `pedido`, com a data da consulta, se ela já aconteceu. Um exame criado por foto começa como `resultado`. Nos demais casos, a pessoa escolhe.
+- **RN02.** Um exame criado a partir da consulta começa como `pedido`, com a data da consulta, se ela já aconteceu. Um exame criado por foto ou PDF, no botão "+", começa como `resultado`. Nos demais casos, a pessoa escolhe.
 - **RN03.** Quando o exame deixa de ser `pedido`, a data do pedido é preservada em `dataPedido`.
 - **RN04.** São pendentes os exames `pedido` e `realizado`. Eles aparecem na seção "Agenda" do início.
 - **RN05.** Exames cadastrados antes da versão 0.6 ficam "sem situação". O app não supõe nada: eles não contam como pendência até a pessoa informar.
@@ -134,6 +135,13 @@ A barra inferior dá acesso a Início, Registros, "+", Médico e Ajustes. Ela so
 - **RN16.** Um exame `pedido` pode ter uma data marcada (`agendadoPara`). Ela é apagada quando o exame é realizado.
 - **RN17.** Na agenda, um exame aparece no dia do pedido, no dia marcado e no dia da realização. Um remédio aparece apenas no dia em que começou.
 - **RN18.** Adicionar um exame em um dia futuro cria um pedido marcado para aquele dia.
+
+### Calendário do aparelho
+
+- **RN21.** Consultas, cirurgias e vacinas futuras e exames com data marcada podem ir para o calendário. Um site não tem acesso direto a ele, então a pessoa confirma cada inclusão.
+- **RN22.** Há dois caminhos: abrir o Google Agenda já preenchido, com os avisos padrão da conta, ou baixar um arquivo `.ics` (iPhone, Outlook e outros), com avisos 1 dia e 2 horas antes. Sem horário, o evento ocupa o dia inteiro e o aviso é ao meio-dia da véspera.
+- **RN23.** Vão para o calendário o nome, a data, o profissional e o local. Anotações e anexos nunca são enviados.
+- **RN24.** O evento é uma cópia: mudar ou excluir o registro no app não altera o calendário.
 
 ### Condições que merecem atenção
 
@@ -188,7 +196,7 @@ Arquivo JSON com `app`, `versao` (hoje 4), `perfil` e `registros`, incluindo os 
 
 - **Funcionamento sem internet:** depois da primeira abertura, o app inteiro fica guardado no aparelho.
 - **Computador:** a partir de 960 px de largura, o menu vai para a lateral e as telas usam colunas.
-- **Privacidade:** nenhum dado sai do aparelho, a não ser quando a pessoa exporta, imprime ou compartilha.
+- **Privacidade:** nenhum dado sai do aparelho, a não ser quando a pessoa exporta, imprime, compartilha ou adiciona um compromisso ao calendário.
 - **Acessibilidade:** texto em até 130%, tema escuro, uso por teclado, rótulos para leitores de tela e situações sempre indicadas por texto, não só por cor. Ainda não houve avaliação com leitor de tela nem com usuários.
 - **Linguagem:** português simples, sem termos técnicos nas telas.
 - **Compatibilidade:** versões atuais de Chrome, Edge, Safari e Firefox são o alvo. Até agora, só houve teste em Chrome e Edge no computador, com tela simulada de celular de 375 × 812.
@@ -216,7 +224,7 @@ Os formulários e os detalhes são gerados a partir da definição `TIPOS`, em `
 - Os dados ficam em um único navegador. Se ele for limpo, só a cópia de segurança recupera o histórico.
 - Não há senha no app nem criptografia na cópia. **Evite usar dados reais neste protótipo.**
 - PDFs anexados aparecem no resumo apenas pelo nome; fotos podem ser incluídas.
-- A agenda não envia lembretes, não se conecta à agenda do celular e não guarda horário para exames marcados.
+- O app não envia avisos próprios: quem avisa é o calendário do aparelho, e só para os compromissos adicionados a ele. Exames marcados não guardam horário.
 - Câmera e impressão ainda não foram testadas em um celular real.
 
 ## Roteiro de testes
@@ -232,7 +240,10 @@ Use os dados de exemplo.
 7. Em Médico, gere o PDF e confira se remédios em uso e exames pendentes estão identificados.
 8. Abra a Agenda, avance um mês, escolha um dia futuro e adicione um exame. Ele deve aparecer nesse dia como "Exame marcado".
 9. No perfil, marque e desmarque "Merece atenção" em uma condição e confira o cabeçalho do início.
-10. Repita a navegação com texto "Muito grande" e tema escuro.
+10. Em "+", envie um PDF, salve e abra o documento.
+11. Abra uma consulta futura, toque em "Adicionar ao calendário" e confira data, horário e aviso no calendário.
+12. Cadastre mais de cinco remédios em uso e role a faixa do início para os lados.
+13. Repita a navegação com texto "Muito grande" e tema escuro.
 
 ## Próximas versões
 
@@ -243,7 +254,6 @@ Use os dados de exemplo.
 **Etapa 2: continuidade do cuidado**
 - Lembretes e marcação de "tomei hoje" (F14)
 - Horário dos exames marcados e previsão de resultado
-- Envio de compromissos para a agenda do celular
 - Perfis de familiares
 - Leitura automática da foto do exame, com conferência pela pessoa
 
@@ -269,6 +279,7 @@ Antes da etapa 4: definir servidor e provedor de IA, pedir consentimento especí
 
 | Versão | Mudanças |
 |---|---|
+| 0.9 | Compromissos no calendário do aparelho, envio de PDF pelo "+" e faixa de remédios com rolagem |
 | 0.8 | Webapp instalável, uso sem internet e layout para computador |
 | 0.7 | Agenda, exame com data marcada, condições de atenção no cabeçalho e exemplo com 57 registros |
 | 0.6 | Situação do exame, pendências no início, novo visual e especificações neste documento |

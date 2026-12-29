@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "saude-sempre",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["servidor.py", "--sem-navegador"],
+      "port": 5173
+    }
+  ]
+}

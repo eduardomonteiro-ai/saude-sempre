@@ -1,0 +1,6 @@
+# Cópias de segurança contêm dados de saúde: nunca enviar ao repositório
+saude-sempre-*.json
+
+__pycache__/
+.env
+.claude/settings.local.json

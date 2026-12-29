@@ -46,6 +46,22 @@ const SITUACOES = {
   resultado: { rotulo: 'Com resultado', explica: 'Já recebi', marca: 'Com resultado', data: 'Data da realização' },
 };
 
+/* ---------- Tipo de exame: identificado pelo nome, a menos que a pessoa escolha ----------
+   A ordem importa: "sangue oculto nas fezes" é de fezes e "ecocardiograma" é do coração. */
+
+const TIPOS_EXAME = {
+  urina: { rotulo: 'Urina e fezes', termos: /\burin|\beas\b|urocultura|\bfezes|fecal|parasitologic|coprocultura/ },
+  coracao: { rotulo: 'Coração e pressão', termos: /cardio|\becg\b|\bmapa\b|\bmrpa\b|holter|ergometric|teste de esforco|cateterismo|coronari/ },
+  endoscopia: { rotulo: 'Endoscopia', termos: /endoscopia|colonoscopia|retossigmoidoscopia|broncoscopia/ },
+  imagem: { rotulo: 'Imagem', termos: /raios? ?-?x\b|\brx\b|radiografia|ultra-?s+(om|onografia)|\busg?\b|ecografia|tomografia|ressonancia|mamografia|densitometria|cintilografia|doppler/ },
+  olhos: { rotulo: 'Olhos', termos: /\bolhos?\b|retina|retinografia|tonometria|campo visual|campimetria|oftalm|acuidade visual/ },
+  sangue: { rotulo: 'Sangue', termos: /sangue|sanguine|hemo(grama|globina|cultura)|glice|glicada|glicose|insulina|colesterol|lipid|triglicer|\btsh\b|\bt[34]\b|tireo|creatinina|ureia|acido urico|\btg[op]\b|gama ?gt|bilirrubina|ferritina|\bferro\b|vitamina|\bpsa\b|sodio|potassio|calcio|magnesio|\bpcr\b|proteina c|\bvhs\b|coagul|\binr\b|\bhcg\b|\bhiv\b|sifilis|vdrl|hepatite|sorologia|testosterona|estradiol|prolactina|cortisol/ },
+  outros: { rotulo: 'Outros' },
+};
+const tipoPeloNome = nome => Object.keys(TIPOS_EXAME).find(t => TIPOS_EXAME[t].termos?.test(semAcento(nome ?? ''))) ?? 'outros';
+const tipoDoExame = r => TIPOS_EXAME[r.categoria] ? r.categoria : tipoPeloNome(r.titulo);
+const rotuloAutomatico = nome => 'Automático' + (nome?.trim() ? `: ${TIPOS_EXAME[tipoPeloNome(nome)].rotulo}` : ', pelo nome');
+
 /* ---------- Tipos de registro: a definição gera formulário, detalhe e resumo ---------- */
 
 const TIPOS = {
@@ -65,6 +81,7 @@ const TIPOS = {
     um: 'Exame', varios: 'Exames', novo: 'Novo exame', vazio: 'Nenhum exame registrado',
     campos: [
       { id: 'titulo', rotulo: 'Nome do exame', dica: 'Ex.: Hemograma', exigido: true },
+      { id: 'categoria', rotulo: 'Tipo de exame', tipo: 'categoria', sempre: true },
       { id: 'situacao', rotulo: 'Situação', tipo: 'situacao', exigido: true },
       { id: 'data', rotulo: 'Data', tipo: 'date', exigido: true },
       { id: 'agendadoPara', rotulo: 'Exame marcado para', tipo: 'date', soPedido: true },
@@ -155,6 +172,8 @@ const CAMPOS_MEDICO = [
 let perfil = null;
 let registros = [];
 let busca = '';
+const SEM_FILTRO = { periodo: '', de: '', ate: '', categoria: '' };
+let filtroExame = { ...SEM_FILTRO };
 let anexosForm = [];     // anexos do formulário aberto
 let fotoPendente = null; // foto ou PDF incluído pelo botão "+", à espera do formulário
 let formAlterado = false;
@@ -247,11 +266,12 @@ const cabecalhoVoltar = (titulo, destino) => `
 
 function cartao(r) {
   const apoio = r.dose || r.profissional || r.local;
+  const tipoExame = r.tipo === 'exame' && tipoDoExame(r); // "Outros" não acrescenta nada ao nome
   return `
     <a class="cartao t-${r.tipo}" href="#/registro/${esc(r.id)}">
       <span class="selo">${icone(r.tipo)}</span>
       <span class="cartao-texto">
-        <strong>${esc(r.titulo)}</strong>
+        <strong>${esc(r.titulo)}${tipoExame && tipoExame !== 'outros' ? ` <span class="tipo-exame">(${TIPOS_EXAME[tipoExame].rotulo})</span>` : ''}</strong>
         ${apoio ? `<span>${esc(apoio)}</span>` : ''}
         <span class="cartao-data">${formatar(r.data)}
           ${r.anexos.length ? `<span class="tem-anexo">${icone('clipe')}${r.anexos.length}<span class="so-leitor"> anexo(s)</span></span>` : ''}
@@ -303,6 +323,9 @@ function campo(c, valor) {
   else if (c.tipo === 'select') {
     controle = `<select ${attrs}>${c.opcoes.map(o =>
       `<option value="${o}" ${o === valor ? 'selected' : ''}>${o || 'Não informado'}</option>`).join('')}</select>`;
+  } else if (c.tipo === 'categoria') {
+    controle = `<select ${attrs}><option value="">${c.automatico}</option>${Object.entries(TIPOS_EXAME).map(([v, t]) =>
+      `<option value="${v}" ${v === valor ? 'selected' : ''}>${t.rotulo}</option>`).join('')}</select>`;
   } else if (c.tipo === 'consulta') {
     controle = `<select ${attrs}><option value="">Sem vínculo</option>${registros.filter(r => r.tipo === 'consulta').map(r =>
       `<option value="${esc(r.id)}" ${r.id === valor ? 'selected' : ''}>${esc(rotuloConsulta(r))}</option>`).join('')}</select>`;
@@ -560,10 +583,11 @@ function listaMedicos(alvo) {
 function listaRegistros(tipo, situacao) {
   const alvo = semAcento(busca.trim());
   if (tipo === 'medico') return listaMedicos(alvo);
-  const lista = registros.filter(r => (!tipo || r.tipo === tipo) && naSituacao(r, situacao) &&
+  const filtrado = tipo === 'exame' && temFiltro();
+  const lista = registros.filter(r => (!tipo || r.tipo === tipo) && naSituacao(r, situacao) && (!filtrado || noFiltro(r)) &&
     semAcento([r.titulo, r.profissional, r.local, r.dose, r.motivo, r.notas].join(' ')).includes(alvo));
   if (!lista.length) {
-    return `<div class="vazio"><p>${alvo ? 'Nada encontrado para essa busca.' : situacao ? 'Nenhum exame nesta situação.' : `${tipo ? TIPOS[tipo].vazio : 'Nenhum registro ainda'}.`}</p></div>`;
+    return `<div class="vazio"><p>${filtrado ? 'Nenhum exame com esses filtros.' : alvo ? 'Nada encontrado para essa busca.' : situacao ? 'Nenhum exame nesta situação.' : `${tipo ? TIPOS[tipo].vazio : 'Nenhum registro ainda'}.`}</p></div>`;
   }
   const anos = new Map();
   for (const r of lista) {
@@ -571,16 +595,78 @@ function listaRegistros(tipo, situacao) {
     if (!anos.has(ano)) anos.set(ano, []);
     anos.get(ano).push(r);
   }
-  return [...anos].map(([ano, itens]) =>
-    `<h2 class="ano">${ano}</h2><div class="pilha">${itens.map(cartao).join('')}</div>`).join('');
+  const pilha = itens => `<div class="pilha">${itens.map(cartao).join('')}</div>`;
+  return [...anos].map(([ano, itens]) => `<h2 class="ano">${ano}</h2>${tipo === 'exame' ? porMes(itens, pilha) : pilha(itens)}`).join('');
+}
+
+function porMes(itens, pilha) {
+  const meses = new Map();
+  for (const r of itens) {
+    const mes = r.data.slice(0, 7);
+    if (!meses.has(mes)) meses.set(mes, []);
+    meses.get(mes).push(r);
+  }
+  return [...meses.values()].map(doMes => `<h3 class="mes-lista">${formatar(doMes[0].data, { month: 'long' })}</h3>${pilha(doMes)}`).join('');
+}
+
+/* Filtros dos exames. A data é a mesma do cartão: a do pedido ou a da realização. */
+
+// Contados até hoje. Rótulos curtos, para caberem no celular
+const PERIODOS = { 30: '30 dias', 90: '3 meses', 180: '6 meses', 365: '12 meses' };
+const temFiltro = () => Object.values(filtroExame).some(Boolean);
+
+function limitesDoFiltro() {
+  const { periodo, de, ate } = filtroExame;
+  if (PERIODOS[periodo]) return [Dados.dataISO(-periodo), Dados.dataISO()];
+  if (periodo === 'datas') return de && ate && de > ate ? [ate, de] : [de, ate];
+  return periodo ? [periodo + '-01-01', periodo + '-12-31'] : ['', ''];
+}
+
+function noFiltro(r) {
+  const [de, ate] = limitesDoFiltro();
+  return r.data >= de && (!ate || r.data <= ate) && (!filtroExame.categoria || tipoDoExame(r) === filtroExame.categoria);
+}
+
+function filtrosExame() {
+  const exames = registros.filter(r => r.tipo === 'exame');
+  if (!exames.length) {
+    filtroExame = { ...SEM_FILTRO };
+    return '';
+  }
+  const anos = [...new Set(exames.map(r => r.data.slice(0, 4)))];
+  const tipos = Object.keys(TIPOS_EXAME).filter(t => exames.some(r => tipoDoExame(r) === t));
+  // O ano ou o tipo escolhido pode ter saído da lista depois de uma edição ou exclusão
+  if (/^\d{4}$/.test(filtroExame.periodo) && !anos.includes(filtroExame.periodo)) filtroExame.periodo = '';
+  if (!tipos.includes(filtroExame.categoria)) filtroExame.categoria = '';
+  const opcao = (campo, v, rotulo) => `<option value="${v}" ${filtroExame[campo] === v ? 'selected' : ''}>${rotulo}</option>`;
+  const data = (campo, rotulo) => `<div class="campo"><label for="f-${campo}">${rotulo}</label>
+    <input type="date" id="f-${campo}" name="${campo}" value="${esc(filtroExame[campo])}" min="1900-01-01" max="2100-12-31"></div>`;
+  return `<div class="filtros-exame" data-filtro-exame>
+    <div class="campo"><label for="f-periodo">Período</label><select id="f-periodo" name="periodo">
+      ${opcao('periodo', '', 'Todos')}${Object.entries(PERIODOS).map(([v, r]) => opcao('periodo', v, r)).join('')}
+      ${anos.map(a => opcao('periodo', a, a)).join('')}${opcao('periodo', 'datas', 'Por datas')}</select></div>
+    <div class="campo"><label for="f-categoria">Tipo de exame</label><select id="f-categoria" name="categoria">
+      ${opcao('categoria', '', 'Todos')}${tipos.map(t => opcao('categoria', t, TIPOS_EXAME[t].rotulo)).join('')}</select></div>
+    <div class="intervalo" ${filtroExame.periodo === 'datas' ? '' : 'hidden'}>${data('de', 'De')}${data('ate', 'Até')}</div>
+    <button class="botao" data-acao="limpar-filtros" ${temFiltro() ? '' : 'hidden'}>Limpar filtros</button>
+  </div>`;
+}
+
+// Atualiza só o que muda, para o campo em uso não perder o foco
+function aplicarFiltroExame() {
+  const { situacao } = $('[data-busca]').dataset;
+  $('.intervalo').hidden = filtroExame.periodo !== 'datas';
+  $('[data-acao="limpar-filtros"]').hidden = !temFiltro();
+  $('.filtro').outerHTML = filtroExames(situacao);
+  $('#lista').innerHTML = listaRegistros('exame', situacao);
 }
 
 function filtroExames(situacao) {
   const exames = registros.filter(r => r.tipo === 'exame');
   const opcoes = [['', 'Todos'], ['pedido', 'Por fazer'], ['realizado', 'Aguardando'], ['resultado', 'Com resultado'], ['sem', 'Sem situação']];
   return `<nav class="filtro" aria-label="Situação do exame">${opcoes.map(([v, rotulo]) => {
-    const n = exames.filter(r => naSituacao(r, v)).length;
-    return v === 'sem' && !n ? '' : `<a href="#/registros/exame${v && '/' + v}" ${v === situacao ? 'aria-current="page"' : ''}>${rotulo} <b>${n}</b></a>`;
+    const n = exames.filter(r => naSituacao(r, v) && noFiltro(r)).length;
+    return v === 'sem' && !exames.some(r => !r.situacao) ? '' : `<a href="#/registros/exame${v && '/' + v}" ${v === situacao ? 'aria-current="page"' : ''}>${rotulo} <b>${n}</b></a>`;
   }).join('')}</nav>`;
 }
 
@@ -603,7 +689,7 @@ telas.registros = (tipo, situacao) => {
         ${tipo === 'medico' ? `<a class="botao largo" href="#/novo-medico">${icone('mais')}Novo médico</a>`
           : tipo ? `<a class="botao largo" href="#/novo/${tipo}">${icone('mais')}${TIPOS[tipo].novo}</a>`
           : `<button class="botao largo" data-acao="incluir">${icone('mais')}Adicionar</button>`}
-        ${tipo === 'exame' ? filtroExames(situacao) : ''}
+        ${tipo === 'exame' ? filtrosExame() + filtroExames(situacao) : ''}
         <div id="lista">${listaRegistros(tipo, situacao)}</div>
       </section>
     </div>`;
@@ -645,6 +731,7 @@ telas.registro = id => {
     let valor = r[c.id] || 'Não informado';
     if (c.tipo === 'date') valor = formatar(valor, { dateStyle: 'long' });
     if (c.tipo === 'checkbox') valor = 'Sim';
+    if (c.tipo === 'categoria') valor = TIPOS_EXAME[tipoDoExame(r)].rotulo;
     return `<div><dt>${c.rotulo}</dt><dd>${esc(valor)}</dd></div>`;
   }).join('');
   return `
@@ -697,7 +784,7 @@ function formulario(tipo, r, volta = '') {
           <label class="botao">${icone('clipe')}Galeria<input type="file" accept="image/*" multiple data-anexar></label>
         </div>
       </fieldset>
-      ${TIPOS[tipo].campos.map(c => campo(comRotuloDaData(c, r), r[c.id])).join('')}
+      ${TIPOS[tipo].campos.map(c => campo(c.tipo === 'categoria' ? { ...c, automatico: rotuloAutomatico(r.titulo) } : comRotuloDaData(c, r), r[c.id])).join('')}
       <div class="acoes fixas">
         <a class="botao" href="${destino}">Cancelar</a>
         <button class="botao principal">Salvar</button>
@@ -967,7 +1054,7 @@ telas.ajustes = () => {
       <p>Remove o perfil, os registros e os anexos deste aparelho.</p>
       <button class="botao texto-perigo largo" data-acao="apagar-tudo">Apagar todos os dados</button>
     </section>
-    <p class="miudo">Protótipo 0.11. O app organiza informações e não substitui orientação médica.</p>`;
+    <p class="miudo">Protótipo 0.12. O app organiza informações e não substitui orientação médica.</p>`;
 };
 
 /* ---------- Navegação ---------- */
@@ -999,6 +1086,7 @@ function desenhar() {
   $('#tela').dataset.nome = nome;
   if (nome === 'novo' || nome === 'editar') desenharAnexosForm();
   if (nome === 'inicio') {
+    filtroExame = { ...SEM_FILTRO }; // as pendências do início abrem a lista completa
     $('.em-uso').scrollLeft = voltando ? rolagemRemedios : 0;
     ajustarSetas();
   }
@@ -1205,6 +1293,12 @@ const acoes = {
     mostrarParte(el.dataset.parte);
     scrollTo(0, 0);
   },
+  'limpar-filtros'() {
+    filtroExame = { ...SEM_FILTRO };
+    $('.filtros-exame').outerHTML = filtrosExame();
+    aplicarFiltroExame();
+    $('#f-periodo').focus();
+  },
   fechar() { $('#dialogo').close(); },
   ver(el) {
     abrirDialogo(`<img src="${el.dataset.url}" alt="${esc(el.dataset.nome)}">
@@ -1384,6 +1478,9 @@ document.addEventListener('input', e => {
     const caixa = $('[data-sub="atencao"]', e.target.closest('.item-lista'));
     if (!caixa.dataset.escolhido) caixa.checked = Dados.pedeAtencao(e.target.value);
   }
+  if (e.target.name === 'titulo' && e.target.form?.elements.categoria) {
+    e.target.form.elements.categoria.options[0].text = rotuloAutomatico(e.target.value);
+  }
   if (e.target.dataset.busca !== undefined) {
     busca = e.target.value;
     $('#lista').innerHTML = listaRegistros(e.target.dataset.busca, e.target.dataset.situacao);
@@ -1416,6 +1513,13 @@ document.addEventListener('change', async e => {
       await recarregar();
       irPara('#/inicio');
       avisar('Cópia restaurada');
+    } else if (el.closest('[data-filtro-exame]')) {
+      filtroExame[el.name] = el.value;
+      if (el.name === 'periodo' && el.value !== 'datas') {
+        filtroExame.de = filtroExame.ate = '';
+        $('#f-de').value = $('#f-ate').value = '';
+      }
+      aplicarFiltroExame();
     } else if (el.name === 'situacao') {
       // Ao passar de pedido para realizado (ou voltar), a data do campo troca de significado
       const data = el.form.elements.data;

@@ -4,7 +4,7 @@ App para o paciente guardar o próprio histórico de saúde (consultas, exames, 
 
 **Acesse:** https://eduardomonteiro-ai.github.io/saude-sempre/
 
-**Versão:** protótipo 0.11 · **Perfil atendido:** paciente / usuário comum · **Plataforma:** webapp para computador e celular, instalável e com uso sem internet
+**Versão:** protótipo 0.12 · **Perfil atendido:** paciente / usuário comum · **Plataforma:** webapp para computador e celular, instalável e com uso sem internet
 
 ## Sumário
 
@@ -86,6 +86,7 @@ O app **organiza informações fornecidas pelo paciente**. Ele não interpreta r
 | F19 | Levar compromissos para o calendário do aparelho, que envia o aviso | Pronta |
 | F21 | Implantes e dispositivos, histórico familiar e parentesco dos contatos, também no resumo para o médico | Pronta |
 | F20 | Meus Médicos: cadastro de profissionais que preenche e fica vinculado às consultas | Pronta |
+| F22 | Filtrar exames por período e tipo, com a lista separada por ano e mês | Pronta |
 
 ## Telas e navegação
 
@@ -97,6 +98,7 @@ A barra inferior dá acesso a Início, Registros, "+", Médico e Ajustes. Ela so
 | Início | `#/inicio` | Dados essenciais, condições de atenção, remédios em uso, agenda, atalhos e últimos registros |
 | Agenda | `#/agenda/<AAAA-MM-DD>` | Calendário do mês e detalhes do dia escolhido |
 | Registros | `#/registros/<tipo>` | Categorias na lateral, busca e cartões por ano |
+| Exames | `#/registros/exame` | Filtros de período, tipo e situação, com cartões por ano e mês |
 | Exames por situação | `#/registros/exame/<situação>` | Lista filtrada, aberta também pelas pendências do início |
 | Meus Médicos | `#/registros/medico` | Profissionais cadastrados, busca e sugestões a partir das consultas |
 | Médico cadastrado | `#/medico/<id>` | Contato, consultas vinculadas e atalho para nova consulta |
@@ -124,6 +126,13 @@ A barra inferior dá acesso a Início, Registros, "+", Médico e Ajustes. Ela so
 - **RN04.** São pendentes os exames `pedido` e `realizado`. Eles aparecem na seção "Agenda" do início.
 - **RN05.** Exames cadastrados antes da versão 0.6 ficam "sem situação". O app não supõe nada: eles não contam como pendência até a pessoa informar.
 - **RN06.** Um exame realizado ou com resultado não aceita data futura.
+
+### Filtros e tipo de exame
+
+- **RN31.** O tipo do exame (sangue, urina e fezes, imagem, coração e pressão, endoscopia, olhos ou outros) é identificado por palavras do nome. A escolha feita pela pessoa no formulário sempre vale. O tipo aparece entre parênteses depois do nome, nos cartões, exceto "Outros".
+- **RN32.** Período, tipo, situação e busca se somam. As quantidades ao lado de cada situação seguem o período e o tipo escolhidos.
+- **RN33.** O período usa a data que aparece no cartão: a do pedido ou a da realização. Em "Por datas", é possível preencher só o início ou só o fim.
+- **RN34.** Os filtros continuam ao abrir um exame e voltar, e são limpos ao passar pelo Início.
 
 ### Vínculo entre exame e consulta
 
@@ -187,6 +196,7 @@ Banco local IndexedDB `saude-sempre`, com as coleções `registros` e `perfil`. 
 | `motivo` | texto | remédio, cirurgia | Motivos do uso ou da cirurgia |
 | `emUso` | sim/não | remédio | Se aparece em "Remédios em uso" |
 | `situacao` | texto | exame | `pedido`, `realizado` ou `resultado` |
+| `categoria` | texto | exame | Tipo escolhido pela pessoa; vazio quando é identificado pelo nome |
 | `dataPedido` | data | exame | Data do pedido, depois que o exame é feito |
 | `agendadoPara` | data | exame | Data marcada, enquanto a situação for `pedido` |
 | `consultaId` | texto | exame | Consulta em que foi pedido |
@@ -208,7 +218,7 @@ Banco local IndexedDB `saude-sempre`, com as coleções `registros` e `perfil`. 
 
 ### Cópia de segurança
 
-Arquivo JSON com `app`, `versao` (hoje 6), `perfil` e `registros`, incluindo os anexos. Cópias das versões anteriores continuam aceitas. Na restauração, registros e médicos recebem novos identificadores e os vínculos são refeitos.
+Arquivo JSON com `app`, `versao` (hoje 7), `perfil` e `registros`, incluindo os anexos. Cópias das versões anteriores continuam aceitas. Na restauração, registros e médicos recebem novos identificadores e os vínculos são refeitos.
 
 ## Requisitos não funcionais
 
@@ -263,7 +273,8 @@ Use os dados de exemplo.
 12. Cadastre mais de cinco remédios em uso e role a faixa do início para os lados.
 13. Em Meus Médicos, abra um médico e toque em "Nova consulta com este médico". Especialidade, profissional e local devem vir preenchidos.
 14. Toque em uma sugestão de "Aparecem nas suas consultas", salve e confira a consulta vinculada.
-15. Repita a navegação com texto "Muito grande" e tema escuro.
+15. Em Exames, combine período e tipo, abra um exame e volte. Os filtros devem continuar; "Limpar filtros" traz a lista completa.
+16. Repita a navegação com texto "Muito grande" e tema escuro.
 
 ## Próximas versões
 
@@ -299,6 +310,7 @@ Antes da etapa 4: definir servidor e provedor de IA, pedir consentimento especí
 
 | Versão | Mudanças |
 |---|---|
+| 0.12 | Exames com filtros de período e tipo e separação por ano e mês |
 | 0.11 | Perfil dividido em quatro partes, com menos rolagem; implantes, histórico familiar e parentesco dos contatos |
 | 0.10 | Meus Médicos, com preenchimento automático da consulta; salvar pelo "+" volta a abrir o registro criado; início redistribuído no computador |
 | 0.9 | Compromissos no calendário do aparelho, envio de PDF pelo "+" e faixa de remédios com rolagem |

@@ -130,6 +130,7 @@ main { padding: 0 1rem calc(var(--barra) + env(safe-area-inset-bottom) + 2rem); 
 .tem-anexo { display: inline-flex; align-items: center; }
 .tem-anexo .icone { width: 1rem; height: 1rem; }
 .selo { display: grid; place-items: center; width: 2.500rem; height: 2.500rem; border-radius: 10px; flex: none; background: var(--cor); color: #fff; }
+.tipo-exame { font-weight: 400; color: var(--suave); }
 .marca { justify-self: start; margin-top: .3rem; padding: .1rem .55rem; border-radius: 6px; font-size: .8rem; background: color-mix(in srgb, var(--cor) 14%, var(--papel)); color: light-dark(var(--cor), color-mix(in srgb, var(--cor) 25%, white)); }
 .vazio { text-align: center; padding: 2rem 1rem; color: var(--suave); display: grid; gap: 1rem; justify-items: center; }
 
@@ -152,6 +153,22 @@ main[data-nome="registros"] .topo { padding-left: 1rem; padding-right: 1rem; }
 .sugerido .selo { background: none; color: var(--destaque); }
 
 .filtro { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .6rem; }
+.mes-lista { margin: .9rem 0 .4rem; font-size: .95rem; }
+.mes-lista::first-letter { text-transform: uppercase; }
+.ano + .mes-lista { margin-top: 0; }
+.filtros-exame { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; margin-top: .7rem; }
+.filtros-exame .campo { flex: 1 1 7rem; max-width: 100%; gap: .15rem; }
+.filtros-exame label { font-size: .85rem; }
+.filtros-exame .campo :is(input, select) { min-height: 2.750rem; padding: .4rem .5rem; text-overflow: ellipsis; }
+.intervalo { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: .5rem; }
+.intervalo .campo { flex-basis: 9rem; }
+.filtros-exame .botao { flex: 1 1 100%; min-height: 2.750rem; }
+@media (min-width: 60rem) {
+  .filtros-exame > .campo { flex: 0 1 12rem; }
+  .filtros-exame .botao { flex: 0 1 auto; }
+  .intervalo { flex: 0 1 21.500rem; flex-wrap: nowrap; }
+  .intervalo .campo { flex: 1 1 0; }
+}
 .filtro a { display: inline-flex; align-items: center; gap: .35rem; min-height: 2.500rem; padding: .2rem .7rem; border: 1px solid var(--linha); border-radius: 10px; background: var(--papel); font-size: .85rem; }
 .filtro a[aria-current] { background: #8a2a6b; border-color: #8a2a6b; color: #fff; }
 

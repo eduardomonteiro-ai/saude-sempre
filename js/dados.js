@@ -6,6 +6,7 @@ const Dados = (() => {
   const TIPOS_REGISTRO = ['consulta', 'exame', 'medicamento', 'vacina', 'cirurgia'];
   const CAMPOS_REGISTRO = ['titulo', 'data', 'hora', 'profissional', 'local', 'dose', 'motivo', 'notas'];
   const SITUACOES_EXAME = ['pedido', 'realizado', 'resultado'];
+  const CATEGORIAS_EXAME = ['urina', 'coracao', 'endoscopia', 'imagem', 'olhos', 'sangue', 'outros'];
   const DATA_VALIDA = /^\d{4}-\d{2}-\d{2}$/;
   const CAMPOS_PERFIL = ['nome', 'nascimento', 'sangue', 'alergias'];
   const LISTAS_PERFIL = {
@@ -94,7 +95,7 @@ const Dados = (() => {
       }
       saida.push({ ...r, anexos });
     }
-    const json = JSON.stringify({ app: 'saude-sempre', versao: 6, perfil, registros: saida });
+    const json = JSON.stringify({ app: 'saude-sempre', versao: 7, perfil, registros: saida });
     return new Blob([json], { type: 'application/json' });
   }
 
@@ -168,6 +169,7 @@ const Dados = (() => {
         consultaId: r.tipo === 'exame' ? r.consultaId : '',
         medicoId: (r.tipo === 'consulta' && r.medicoId && novosMedicos.get(r.medicoId)) || '',
         situacao: r.tipo === 'exame' && SITUACOES_EXAME.includes(r.situacao) ? r.situacao : '',
+        categoria: r.tipo === 'exame' && CATEGORIAS_EXAME.includes(r.categoria) ? r.categoria : '',
         dataPedido: DATA_VALIDA.test(r.dataPedido) ? r.dataPedido : '',
         agendadoPara: r.situacao === 'pedido' && DATA_VALIDA.test(r.agendadoPara) ? r.agendadoPara : '',
       });
